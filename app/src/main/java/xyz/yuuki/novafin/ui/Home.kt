@@ -1,5 +1,7 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.glass.page.GlassCard
+import xyz.yuuki.novafin.ui.glass.isGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,32 +118,30 @@ fun HomeScreen() {
     val tablet = isTablet()
     val play = rememberPlay()
 
-    PullToRefreshBox(load.loading && load.data != null, load.refresh, Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            val d = load.data
-            val hero = d?.resume?.firstOrNull() ?: d?.nextUp?.firstOrNull()
-            if (tablet && hero != null) item { Hero(hero) { play(hero, null, null, null) } }
-            else item { Header("Home") }
-            other.data?.takeIf { it.id !in dismissedSessions }?.let { s -> item(key = "other-device") { OtherDevice(s, { play(s.nowPlaying!!, s.positionMs, null, null) }) { dismissedSessions.add(s.id) } } }
-            when {
-                d != null -> {
-                    for (section in sections) when (section) {
-                        HomeSection.Resume -> item(key = "resume") { ItemRow("Continue watching", d.resume, thumbs = true) }
-                        HomeSection.NextUp -> item(key = "nextup") { ItemRow("Next up", d.nextUp, thumbs = true) }
-                        HomeSection.Latest -> for ((view, items) in d.latest) item(key = "latest-${view.id}") { ItemRow("Latest in ${view.name}", items) }
-                        HomeSection.TopUnwatched -> item(key = "top") { ItemRow("Top rated, not watched yet", d.top) }
-                        HomeSection.Libraries -> item(key = "libraries") { Libraries(d.views) }
-                        HomeSection.Recommended -> for (rec in d.recs) item(key = "rec-${rec.type}-${rec.baseline}") { ItemRow(rec.title, rec.items) }
-                    }
+    val d = load.data
+    val hero = if (tablet) d?.resume?.firstOrNull() ?: d?.nextUp?.firstOrNull() else null
+    val showHero = @Composable { hero?.let { Hero(it) { play(it, null, null, null) } } ?: Header("Home") }
+    Page("Home", list, load.loading && load.data != null, load.refresh, { HeaderActions() }, showHero, bleed = hero != null) {
+        if (isGlass && hero != null) item { showHero() }
+        other.data?.takeIf { it.id !in dismissedSessions }?.let { s -> item(key = "other-device") { OtherDevice(s, { play(s.nowPlaying!!, s.positionMs, null, null) }) { dismissedSessions.add(s.id) } } }
+        when {
+            d != null -> {
+                for (section in sections) when (section) {
+                    HomeSection.Resume -> item(key = "resume") { ItemRow("Continue watching", d.resume, thumbs = true) }
+                    HomeSection.NextUp -> item(key = "nextup") { ItemRow("Next up", d.nextUp, thumbs = true) }
+                    HomeSection.Latest -> for ((view, items) in d.latest) item(key = "latest-${view.id}") { ItemRow("Latest in ${view.name}", items) }
+                    HomeSection.TopUnwatched -> item(key = "top") { ItemRow("Top rated, not watched yet", d.top) }
+                    HomeSection.Libraries -> item(key = "libraries") { Libraries(d.views) }
+                    HomeSection.Recommended -> for (rec in d.recs) item(key = "rec-${rec.type}-${rec.baseline}") { ItemRow(rec.title, rec.items) }
                 }
-                load.error != null -> item {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        ErrorState(load.error, load.refresh)
-                        AuroraButton({ nav.tab(Route.Downloads) }) { Text("Watch downloads") }
-                    }
-                }
-                else -> item { LoadingRows() }
             }
+            load.error != null -> item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    ErrorState(load.error, load.refresh)
+                    AuroraButton({ nav.tab(Route.Downloads) }) { Text("Watch downloads") }
+                }
+            }
+            else -> item { LoadingRows() }
         }
     }
 }
@@ -155,7 +155,7 @@ private fun OtherDevice(session: Session, onContinue: () -> Unit, onClose: () ->
     val item = session.nowPlaying ?: return
     val title = if (item.isEpisode) listOfNotNull(item.seriesName, item.episodeLabel, item.name).joinToString(" · ") else item.name
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.margins().padding(vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(if (isGlass) 26.dp else 12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -173,9 +173,11 @@ private fun Hero(item: Item, onPlay: () -> Unit) {
     val nav = LocalNav.current
     Box(Modifier.fillMaxWidth().heightIn(min = 380.dp).height(460.dp).clickable { nav.open(item) }) {
         Picture(item.backdrop ?: item.thumb, 1600.dp, Modifier.fillMaxSize().scrim())
-        TopScrim()
-        Header("", Modifier.align(Alignment.TopStart))
-        Column(Modifier.align(Alignment.BottomStart).padding(32.dp).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!isGlass) {
+            TopScrim()
+            Header("", Modifier.align(Alignment.TopStart))
+        }
+        Column(Modifier.align(Alignment.BottomStart).then(if (isGlass) Modifier.margins().padding(vertical = 20.dp) else Modifier.padding(32.dp)).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val logo = item.logo
             if (logo != null) AsyncImage(imageModel(logo, 360.dp), item.seriesName ?: item.name, Modifier.height(96.dp).widthIn(max = 360.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
             else Text(item.seriesName ?: item.name, style = MaterialTheme.typography.displaySmall)
@@ -195,12 +197,14 @@ private fun Hero(item: Item, onPlay: () -> Unit) {
 private fun Libraries(views: List<Item>) {
     val nav = LocalNav.current
     Section("Libraries") {
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(contentPadding = marginValues(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(views, key = { it.id }) { v ->
-                Column(Modifier.width(220.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                val open = {
                     LibraryState.selected = v.id
                     nav.tab(Route.Library)
-                }) {
+                }
+                if (isGlass) GlassCard(v.name, open, width = 220.dp, aspectRatio = 16f / 9) { Picture(v.poster, 220.dp, Modifier.fillMaxSize()) }
+                else Column(Modifier.width(220.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = open)) {
                     Picture(v.poster, 220.dp, Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(8.dp)))
                     Text(v.name, Modifier.padding(top = 6.dp, start = 2.dp), style = MaterialTheme.typography.titleSmall)
                 }

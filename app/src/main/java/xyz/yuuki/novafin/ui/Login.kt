@@ -1,5 +1,13 @@
 package xyz.yuuki.novafin.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import xyz.yuuki.glass.icons.GlassIcons
+import xyz.yuuki.glass.page.GlassGroupRow
+import xyz.yuuki.glass.page.GlassPage
+import xyz.yuuki.glass.page.GlassReadableWidth
+import xyz.yuuki.glass.page.isShort
+import xyz.yuuki.novafin.ui.glass.isGlass
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
@@ -169,6 +177,107 @@ fun LoginScreen(adding: Boolean = false) {
         }
     }
 
+    val across = Modifier.fillMaxWidth().then(if (isGlass) Modifier.heightIn(min = 50.dp) else Modifier)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Raised)
+    val logo = @Composable {
+        Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.padding(top = 32.dp).size(112.dp).clip(RoundedCornerShape(28.dp)))
+        Text("Novafin", style = MaterialTheme.typography.displaySmall)
+    }
+    // The step at hand. Its parts are the caller's column's.
+    val step = @Composable {
+        val s = server
+        if (s == null) {
+            Text(if (adding) "Connect to another server, or to this one as another user" else "Connect to your Jellyfin server", style = MaterialTheme.typography.bodyMedium, color = Sub, textAlign = TextAlign.Center)
+            val problem = addressProblem(address)
+            OutlinedTextField(
+                address, { address = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Server address") },
+                placeholder = { Text(if (isGlass) "jellyfin.example.com" else "192.168.1.10:8096 or jellyfin.example.com") }, singleLine = true,
+                isError = problem != null, supportingText = (problem ?: "Or on your network, like 192.168.1.10:8096".takeIf { isGlass })?.let { { Text(it) } },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank() && problem == null && !busy) connect() }),
+            )
+            AuroraButton({ connect() }, across, enabled = address.isNotBlank() && problem == null && !busy) { Text(if (busy) "Connecting…" else "Continue") }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Servers on this network", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                TextButton({ searchKey++ }, enabled = !searching && !busy) { Text("Search again") }
+            }
+            if (searching) Text("Looking for servers…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+            else if (found.isEmpty()) Text("None found. Type the address instead.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+            else if (isGlass) Column(card) {
+                found.forEach { d -> GlassGroupRow(d.name, subtitle = d.address, icon = GlassIcons.Server, enabled = !busy, onClick = { address = d.address; connect(d.address) }) }
+            } else found.forEach { d ->
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { address = d.address; connect(d.address) }.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                    Text(d.name, style = MaterialTheme.typography.titleMedium)
+                    Text(d.address, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        } else if (quickCode != null) {
+            Text("Enter this code on a device that's already signed in: Settings → Quick Connect.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            Text(quickCode!!, style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, letterSpacing = 8.sp), color = Glow)
+            Text("An admin can enable Quick Connect in the dashboard.", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            CircularProgressIndicator(Modifier.size(28.dp))
+            TextButton({ quickJob?.cancel(); quickCode = null }) { Text("Cancel") }
+        } else {
+            val change = @Composable { TextButton({ server = null; error = null }) { Text("Change") } }
+            if (isGlass) Column(card) { GlassGroupRow(s.second.name, subtitle = "Jellyfin ${s.second.version} · ${s.first}", icon = GlassIcons.Server, trailing = change) }
+            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.second.name, style = MaterialTheme.typography.titleMedium)
+                    Text("Jellyfin ${s.second.version} · ${s.first}", style = MaterialTheme.typography.bodySmall)
+                }
+                change()
+            }
+            if (isOldServer(s.second.version)) Text(
+                "Novafin is built for Jellyfin 10.11. Some features may not work on ${s.second.version}.",
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                user, { user = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username }, label = { Text("Username") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+            OutlinedTextField(
+                password, { password = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }, label = { Text("Password") }, singleLine = true,
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton({ showPassword = !showPassword }, if (isGlass) Modifier.size(26.dp) else Modifier) {
+                        Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showPassword) "Hide password" else "Show password")
+                    }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { signIn() }),
+            )
+            AuroraButton(::signIn, across, enabled = user.isNotBlank() && !busy) { Text(if (busy) "Signing in…" else "Sign in") }
+            OutlinedButton(
+                {
+                    error = null
+                    quickJob = scope.launch {
+                        try {
+                            val (code, secret) = app.api.quickConnectStart(s.first)
+                            quickCode = code
+                            finish(s.first, s.second, app.api.quickConnectWait(s.first, secret))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            error = e.message
+                            quickCode = null
+                        }
+                    }
+                },
+                across, enabled = !busy,
+            ) { Text("Use Quick Connect") }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
+    }
+    if (isGlass) return GlassReadableWidth(440.dp) {
+        GlassPage(if (adding) "Add account" else null) {
+            item {
+                Column(Modifier.margins().padding(top = if (adding || isShort()) 8.dp else 40.dp, bottom = 24.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
+                    if (!adding) logo()
+                    step()
+                }
+            }
+        }
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -178,86 +287,8 @@ fun LoginScreen(adding: Boolean = false) {
             Text("Add account", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.headlineSmall)
         }
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.padding(top = 32.dp).size(112.dp).clip(RoundedCornerShape(28.dp)))
-            Text("Novafin", style = MaterialTheme.typography.displaySmall)
-            val s = server
-            if (s == null) {
-                Text(if (adding) "Connect to another server, or to this one as another user" else "Connect to your Jellyfin server", style = MaterialTheme.typography.bodyMedium, color = Sub, textAlign = TextAlign.Center)
-                val problem = addressProblem(address)
-                OutlinedTextField(
-                    address, { address = it; error = null }, Modifier.fillMaxWidth(), label = { Text("Server address") },
-                    placeholder = { Text("192.168.1.10:8096 or jellyfin.example.com") }, singleLine = true,
-                    isError = problem != null, supportingText = problem?.let { { Text(it) } },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { if (address.isNotBlank() && problem == null && !busy) connect() }),
-                )
-                AuroraButton({ connect() }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && problem == null && !busy) { Text(if (busy) "Connecting…" else "Continue") }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Servers on this network", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    TextButton({ searchKey++ }, enabled = !searching && !busy) { Text("Search again") }
-                }
-                if (searching) Text("Looking for servers…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
-                else if (found.isEmpty()) Text("None found. Type the address instead.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
-                else found.forEach { d ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { address = d.address; connect(d.address) }.padding(horizontal = 8.dp, vertical = 10.dp)) {
-                        Text(d.name, style = MaterialTheme.typography.titleMedium)
-                        Text(d.address, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            } else if (quickCode != null) {
-                Text("Enter this code on a device that's already signed in: Settings → Quick Connect.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                Text(quickCode!!, style = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, letterSpacing = 8.sp), color = Glow)
-                Text("An admin can enable Quick Connect in the dashboard.", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                CircularProgressIndicator(Modifier.size(28.dp))
-                TextButton({ quickJob?.cancel(); quickCode = null }) { Text("Cancel") }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.second.name, style = MaterialTheme.typography.titleMedium)
-                        Text("Jellyfin ${s.second.version} · ${s.first}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    TextButton({ server = null; error = null }) { Text("Change") }
-                }
-                if (isOldServer(s.second.version)) Text(
-                    "Novafin is built for Jellyfin 10.11. Some features may not work on ${s.second.version}.",
-                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    user, { user = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Username }, label = { Text("Username") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                )
-                OutlinedTextField(
-                    password, { password = it }, Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }, label = { Text("Password") }, singleLine = true,
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton({ showPassword = !showPassword }) {
-                            Icon(if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (showPassword) "Hide password" else "Show password")
-                        }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { signIn() }),
-                )
-                AuroraButton(::signIn, Modifier.fillMaxWidth(), enabled = user.isNotBlank() && !busy) { Text(if (busy) "Signing in…" else "Sign in") }
-                OutlinedButton(
-                    {
-                        error = null
-                        quickJob = scope.launch {
-                            try {
-                                val (code, secret) = app.api.quickConnectStart(s.first)
-                                quickCode = code
-                                finish(s.first, s.second, app.api.quickConnectWait(s.first, secret))
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                error = e.message
-                                quickCode = null
-                            }
-                        }
-                    },
-                    Modifier.fillMaxWidth(), enabled = !busy,
-                ) { Text("Use Quick Connect") }
-            }
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center) }
+            logo()
+            step()
         }
     }
 }

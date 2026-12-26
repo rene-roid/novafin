@@ -1,5 +1,25 @@
 package xyz.yuuki.novafin.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import xyz.yuuki.glass.controls.GlassButton
+import xyz.yuuki.glass.controls.GlassButtonKind
+import xyz.yuuki.glass.controls.GlassSegments
+import xyz.yuuki.glass.icons.GlassIcons
+import xyz.yuuki.glass.material.Glyph
+import xyz.yuuki.glass.nav.GlassBarButton
+import xyz.yuuki.glass.overlay.GlassMenuButton
+import xyz.yuuki.glass.overlay.GlassMenuItem
+import xyz.yuuki.glass.overlay.GlassSheet
+import xyz.yuuki.glass.page.GlassGroupRow
+import xyz.yuuki.glass.page.GlassLoading
+import xyz.yuuki.glass.page.GlassPage
+import xyz.yuuki.glass.page.GlassPlaceholderRow
+import xyz.yuuki.glass.page.GlassRow
+import xyz.yuuki.glass.theme.GlassText
+import xyz.yuuki.novafin.ui.glass.isGlass
 import xyz.yuuki.novafin.ui.glass.Chip
 import android.content.Context
 import android.content.Intent
@@ -46,14 +66,12 @@ import xyz.yuuki.novafin.ui.glass.OutlinedTextField
 import androidx.compose.material3.Text
 import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,7 +80,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import xyz.yuuki.novafin.ApiException
 import xyz.yuuki.novafin.App
@@ -82,6 +99,19 @@ private fun forgetPlaylists(id: String? = null) {
     id?.let { forgetUi("playlist:$it") }
 }
 
+private val Item.rowTitle get() = if (isEpisode) seriesName ?: name else name
+private val Item.rowText get() = listOfNotNull(if (isEpisode) "$episodeLabel · $name" else year?.toString(), runTimeMs.takeIf { it > 0 }?.let(::formatRuntime)).joinToString(" · ")
+
+/** A 16:9 picture at the start of a glass row, with how far it's been watched. */
+@Composable
+private fun RowThumb(item: Item) = Box(Modifier.width(100.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(8.dp))) {
+    Picture(item.thumb ?: item.poster, 100.dp, Modifier.fillMaxSize())
+    ProgressLine(item, Modifier.align(Alignment.BottomCenter))
+}
+
+/** Stands in for rows with a [RowThumb] while they load. */
+private fun LazyListScope.rowPlaceholders() = items(6) { GlassPlaceholderRow(leading = 56.dp, minHeight = 72.dp) }
+
 @Composable
 private fun NewPlaylistDialog(error: String?, onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
@@ -93,7 +123,10 @@ private fun NewPlaylistDialog(error: String?, onCreate: (String) -> Unit, onDism
                 supportingText = error?.let { { Text(it) } },
             )
         },
-        confirmButton = { TextButton({ onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text("Create") } },
+        confirmButton = {
+            if (isGlass) AuroraButton({ onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text("Create") }
+            else TextButton({ onCreate(name.trim()) }, enabled = name.isNotBlank()) { Text("Create") }
+        },
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
     )
 }
@@ -107,12 +140,28 @@ fun PlaylistsScreen() {
     var creating by remember { mutableStateOf(false) }
     var createError by remember { mutableStateOf<String?>(null) }
     val list = load.data
+    fun new() {
+        createError = null
+        creating = true
+    }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (isGlass) GlassPage("Playlists", actions = { GlassBarButton(GlassIcons.Add, "New playlist", onClick = ::new) }) {
+        items(list.orEmpty(), key = { it.id }) { p ->
+            GlassRow(
+                p.name, subtitle = p.childCount.takeIf { it > 0 }?.let(::titleCount), onClick = { nav.go(Route.Playlist(p.id, p.name)) }, minHeight = 72.dp,
+                divider = p != list?.last(), leading = { RowThumb(p) }, trailing = { Glyph(GlassIcons.Forward, size = 14.dp, color = Faint) },
+            )
+        }
+        when {
+            list == null && load.error != null -> item { ErrorState(load.error, load.refresh) }
+            list == null -> rowPlaceholders()
+            list.isEmpty() -> item { Empty("No playlists yet. Add titles from their page with Add to playlist.", "New playlist", ::new) }
+        }
+    } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column {
                 PageTop("Playlists")
-                OutlinedButton({ createError = null; creating = true }, Modifier.heightIn(min = 48.dp)) {
+                OutlinedButton(::new, Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                     Text("New playlist", Modifier.padding(start = 8.dp))
                 }
@@ -127,7 +176,7 @@ fun PlaylistsScreen() {
                 Picture(p.thumb ?: p.poster, 150.dp, Modifier.width(150.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(8.dp)))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    p.childCount.takeIf { it > 0 }?.let { Text(if (it == 1) "1 title" else "$it titles", style = MaterialTheme.typography.bodySmall, color = Sub) }
+                    p.childCount.takeIf { it > 0 }?.let { Text(titleCount(it), style = MaterialTheme.typography.bodySmall, color = Sub) }
                 }
             }
         }
@@ -162,6 +211,7 @@ fun PlaylistScreen(id: String, name: String) {
     val items = load.data.orEmpty()
     var edit by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
+    val list = rememberLazyListState()
 
     fun change(block: suspend () -> Unit) = scope.launch {
         try {
@@ -172,19 +222,54 @@ fun PlaylistScreen(id: String, name: String) {
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             if (e is ApiException && e.code == 403) { note = "Only the owner can change this playlist"; edit = false } else note = loadError(e)
+            if (isGlass) list.animateScrollToItem(0)
         }
     }
 
+    val total = items.sumOf { it.runTimeMs }
+    val summary = titleCount(items.size) + if (total > 0) " · ${formatRuntime(total)}" else ""
+
+    if (isGlass) return GlassPage(name, state = list, actions = if (items.isEmpty()) null else ({
+        GlassBarButton(if (edit) GlassIcons.Check else GlassIcons.Edit, if (edit) "Done" else "Edit", color = if (edit) Glow else Ink) { edit = !edit }
+    })) {
+        item(key = "top") {
+            Column(Modifier.margins().padding(bottom = 10.dp)) {
+                if (load.data != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = Sub)
+                if (items.isNotEmpty()) Row(Modifier.padding(top = 14.dp).widthIn(max = 480.dp), Arrangement.spacedBy(10.dp)) {
+                    GlassButton("Play all", { playQueue(ctx, items, 0) }, Modifier.weight(1f), icon = GlassIcons.Play)
+                    GlassButton("Shuffle", { playQueue(ctx, items.shuffled(), 0) }, Modifier.weight(1f), GlassButtonKind.Tinted, GlassIcons.Shuffle)
+                }
+                note?.let { Text(it, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = Dusk) }
+            }
+        }
+        itemsIndexed(items, key = { i, it -> entryId(it).ifEmpty { it.id + i } }) { i, it ->
+            // While editing, the picture's place is the remove button's, to leave the title its room.
+            GlassRow(
+                it.rowTitle, Modifier.animateItem(), it.rowText, onClick = if (edit) null else ({ nav.open(it) }), minHeight = 72.dp, divider = i < items.lastIndex,
+                leading = {
+                    if (edit) IconButton({ change { api.removeFromPlaylist(id, listOf(entryId(it))) } }) { Icon(GlassIcons.Minus, "Remove ${it.rowTitle}", tint = Dusk) }
+                    else RowThumb(it)
+                },
+                trailing = {
+                    if (edit) Row {
+                        IconButton({ change { api.movePlaylistItem(id, entryId(it), i - 1) } }, enabled = i > 0) { Icon(GlassIcons.Up, "Move up", Modifier.size(20.dp)) }
+                        IconButton({ change { api.movePlaylistItem(id, entryId(it), i + 1) } }, enabled = i < items.lastIndex) { Icon(GlassIcons.Down, "Move down", Modifier.size(20.dp)) }
+                    } else IconButton({ playQueue(ctx, items, i) }) { Icon(GlassIcons.Play, "Play from here", Modifier.size(20.dp)) }
+                },
+            )
+        }
+        when {
+            load.data == null && load.error != null -> item { ErrorState(load.error, load.refresh) }
+            load.data == null -> rowPlaceholders()
+            items.isEmpty() -> item { Empty("This playlist is empty") }
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
             Column(Modifier.padding(end = 16.dp)) {
                 PageTop(name)
                 if (load.data != null) {
-                    val total = items.sumOf { it.runTimeMs }
-                    Text(
-                        (if (items.size == 1) "1 title" else "${items.size} titles") + if (total > 0) " · ${formatRuntime(total)}" else "",
-                        Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodySmall, color = Sub,
-                    )
+                    Text(summary, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.bodySmall, color = Sub)
                     Row(Modifier.padding(start = 16.dp, top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (items.isNotEmpty()) {
                             AuroraButton({ playQueue(ctx, items, 0) }) { Icon(Icons.Rounded.PlayArrow, null); Text("Play all", Modifier.padding(start = 6.dp)) }
@@ -206,11 +291,8 @@ fun PlaylistScreen(id: String, name: String) {
                     ProgressLine(it, Modifier.align(Alignment.BottomCenter))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(if (it.isEpisode) it.seriesName ?: it.name else it.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        listOfNotNull(if (it.isEpisode) "${it.episodeLabel} · ${it.name}" else it.year?.toString(), it.runTimeMs.takeIf { m -> m > 0 }?.let(::formatRuntime)).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = Sub, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(it.rowTitle, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(it.rowText, style = MaterialTheme.typography.bodySmall, color = Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (edit) {
                     IconButton({ change { api.movePlaylistItem(id, entryId(it), i - 1) } }, enabled = i > 0) { Icon(Icons.Rounded.ArrowUpward, "Move up") }
@@ -264,7 +346,24 @@ fun AddToPlaylistDialog(item: Item, onDismiss: () -> Unit) {
         busy = false
     }
 
-    AlertDialog(
+    fun pickTop(v: Boolean) {
+        top = v
+        app.prefs.playlistAddToTop = v
+    }
+    val close = if (message != null && !failed) "Done" else "Cancel"
+    if (isGlass) GlassSheet(onDismiss, "Add to playlist") {
+        if (message != null) {
+            GlassText(message!!, Modifier.padding(horizontal = 22.dp, vertical = 8.dp), color = if (failed) Dusk else Ink)
+            GlassButton(close, onDismiss, Modifier.padding(horizontal = 22.dp).padding(top = 8.dp, bottom = 20.dp).fillMaxWidth(), if (failed) GlassButtonKind.Tinted else GlassButtonKind.Filled)
+        } else {
+            GlassSegments(listOf("At the end", "At the start"), if (top) 1 else 0, { pickTop(it == 1) }, Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp))
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 6.dp).padding(bottom = 16.dp)) {
+                GlassGroupRow("New playlist…", icon = GlassIcons.Add, onClick = { creating = true }, enabled = !busy, chevron = false)
+                load.data?.forEach { p -> GlassGroupRow(p.name, icon = GlassIcons.Playlist, onClick = { add(p) }, enabled = !busy, chevron = false) }
+                if (load.data == null) { if (load.error != null) ErrorState(load.error, load.refresh) else GlassLoading() }
+            }
+        }
+    } else AlertDialog(
         onDismiss, title = { Text("Add to playlist") },
         text = {
             Column {
@@ -272,7 +371,7 @@ fun AddToPlaylistDialog(item: Item, onDismiss: () -> Unit) {
                 else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(false to "Add to the end", true to "Add to the start").forEach { (v, label) ->
-                            Chip(label, { top = v; app.prefs.playlistAddToTop = v }, selected = top == v, shape = RoundedCornerShape(20.dp))
+                            Chip(label, { pickTop(v) }, selected = top == v, shape = RoundedCornerShape(20.dp))
                         }
                     }
                     Gap(8.dp)
@@ -288,7 +387,7 @@ fun AddToPlaylistDialog(item: Item, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(if (message != null && !failed) "Done" else "Cancel") } },
+        confirmButton = { TextButton(onDismiss) { Text(close) } },
     )
     if (creating) NewPlaylistDialog(if (failed) message else null, { add(null, it) }, { creating = false })
 }
@@ -307,35 +406,39 @@ fun FavoritesScreen() {
     var type by rememberSaveable { mutableStateOf(FavType.All) }
     var sort by remember { mutableStateOf(prefs.sort("favorites")) }
     var menu by remember { mutableStateOf(false) }
-    val items = remember(type, sort) { mutableStateOf(listOf<Item>()) }
-    var total by remember(type, sort) { mutableStateOf(-1) }
-    var error by remember(type, sort) { mutableStateOf<String?>(null) }
-    var retry by remember { mutableStateOf(0) }
     val grid = rememberLazyGridState()
-
-    LaunchedEffect(type, sort, retry) {
-        grid.scrollToItem(0)
-        snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.distinctUntilChanged().collect { last ->
-            val have = items.value.size
-            if ((total < 0 || have < total) && last >= have - 20) {
-                try {
-                    val page = api.withFailover { api.items(types = type.types, sort = sort, filters = "IsFavorite", start = have) }
-                    if (items.value.size == have) {
-                        items.value = items.value + page.items
-                        total = page.total
-                    }
-                    error = null
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    error = loadError(e)
-                }
-            }
-        }
+    val list = rememberLazyListState()
+    val episodes = type == FavType.Episodes
+    val across = if (!isGlass) 1 else if (episodes) thumbColumns() else posterColumns()
+    val paged = rememberPaged(
+        type, sort, lastVisible = { if (isGlass) list.lastVisible * across else grid.lastVisible },
+        toTop = { if (isGlass) list.scrollToItem(0) else grid.scrollToItem(0) },
+    ) { start -> api.items(types = type.types, sort = sort, filters = "IsFavorite", start = start) }
+    fun pickSort(s: String) {
+        sort = s
+        prefs.setSort("favorites", s)
     }
 
-    val tablet = isTablet()
+    val poster = posterWidth()
+    val thumb = if (isTablet()) 340.dp else 230.dp
+    if (isGlass) return GlassPage("Favourites", state = list, actions = {
+        GlassMenuButton(icon = GlassIcons.Sort, label = "Sort") {
+            favSorts.forEach { (label, v) -> GlassMenuItem(label, checked = v == sort) { pickSort(v) } }
+        }
+    }) {
+        item(key = "types") {
+            Row(Modifier.horizontalScroll(rememberScrollState()).margins().padding(top = 8.dp), Arrangement.spacedBy(8.dp)) {
+                FavType.entries.forEach { t -> Chip(t.label, { type = t }, selected = type == t) }
+            }
+            if (paged.total >= 0) Text(titleCount(paged.total), Modifier.margins().padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = Sub)
+        }
+        if (episodes) thumbGrid(paged.items, across, thumb, nav::open) else posterGrid(paged.items, across, poster, nav::open)
+        if (paged.total < 0 && paged.error == null) gridPlaceholders(across, if (episodes) 16f / 9 else 2f / 3)
+        paged.error?.let { item { ErrorState(it, paged::retry) } }
+        if (paged.total == 0) item { Empty("No favourites yet. Tap the heart on a title's page.") }
+    }
     LazyVerticalGrid(
-        GridCells.Adaptive(if (tablet) 160.dp else 100.dp), Modifier.fillMaxSize(), grid,
+        GridCells.Adaptive(poster), Modifier.fillMaxSize(), grid,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -351,20 +454,20 @@ fun FavoritesScreen() {
                         }
                         DropdownMenu(menu, { menu = false }) {
                             favSorts.forEach { (label, v) ->
-                                DropdownMenuItem({ Text(label, color = if (v == sort) Glow else Color.Unspecified) }, { menu = false; sort = v; prefs.setSort("favorites", v) })
+                                DropdownMenuItem({ Text(label, color = if (v == sort) Glow else Color.Unspecified) }, { menu = false; pickSort(v) })
                             }
                         }
                     }
                 }
-                if (total >= 0) Text(if (total == 1) "1 title" else "$total titles", Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
+                if (paged.total >= 0) Text(titleCount(paged.total), Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall)
             }
         }
-        items(items.value, key = { it.id }, span = { GridItemSpan(if (it.isEpisode) minOf(2, maxLineSpan) else 1) }) { item ->
-            if (item.isEpisode) ThumbCard(item, if (tablet) 340.dp else 230.dp, Modifier.fillMaxWidth()) { nav.open(item) }
-            else PosterCard(item, if (tablet) 160.dp else 100.dp, Modifier.fillMaxWidth()) { nav.open(item) }
+        items(paged.items, key = { it.id }, span = { GridItemSpan(if (it.isEpisode) minOf(2, maxLineSpan) else 1) }) { item ->
+            if (item.isEpisode) ThumbCard(item, thumb, Modifier.fillMaxWidth()) { nav.open(item) }
+            else PosterCard(item, poster, Modifier.fillMaxWidth()) { nav.open(item) }
         }
-        if (total < 0 && error == null) item(span = { GridItemSpan(maxLineSpan) }) { LoadingRows() }
-        if (error != null) item(span = { GridItemSpan(maxLineSpan) }) { ErrorState(error!!, { error = null; retry++ }) }
-        if (total == 0) item(span = { GridItemSpan(maxLineSpan) }) { Empty("No favourites yet. Tap the heart on a title's page.") }
+        if (paged.total < 0 && paged.error == null) item(span = { GridItemSpan(maxLineSpan) }) { LoadingRows() }
+        paged.error?.let { item(span = { GridItemSpan(maxLineSpan) }) { ErrorState(it, paged::retry) } }
+        if (paged.total == 0) item(span = { GridItemSpan(maxLineSpan) }) { Empty("No favourites yet. Tap the heart on a title's page.") }
     }
 }

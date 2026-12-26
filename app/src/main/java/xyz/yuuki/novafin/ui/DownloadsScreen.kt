@@ -1,17 +1,20 @@
 package xyz.yuuki.novafin.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import xyz.yuuki.glass.icons.GlassIcons
+import xyz.yuuki.glass.page.GlassEmptyState
+import xyz.yuuki.glass.page.GlassSection
+import xyz.yuuki.novafin.ui.glass.isGlass
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,10 +54,9 @@ fun DownloadsScreen() {
     val shows = episodes.groupBy { it.seriesName ?: "" }.toSortedMap()
     val active = mine.count { i -> states[i.id]?.let { !it.done && it.state != Download.STATE_FAILED } == true }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        item { Header("Downloads") }
+    Page("Downloads", actions = { HeaderActions() }, top = { Header("Downloads") }) {
         item {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.margins(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${formatBytes(dl.bytesUsed())} used · ${formatBytes(dl.freeBytes())} free", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 if (active > 0) TextButton({
                     paused = !paused
@@ -62,11 +64,14 @@ fun DownloadsScreen() {
                 }) { Text(if (paused) "Resume all" else "Pause all") }
             }
         }
-        if (mine.isEmpty()) item { Empty("Downloaded movies and episodes show up here and play without a connection.") }
-        if (movies.isNotEmpty()) item { Text("Movies", Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp), style = MaterialTheme.typography.titleLarge) }
+        if (mine.isEmpty()) item {
+            val how = "Downloaded movies and episodes show up here and play without a connection."
+            if (isGlass) GlassEmptyState("No downloads", message = how, icon = GlassIcons.Downloaded) else Empty(how)
+        }
+        if (movies.isNotEmpty()) item { Heading("Movies") }
         items(movies.sortedBy { it.name }, key = { it.id }) { DownloadRow(it, states[it.id], { play(it, null, null, null) }) { dl.remove(it.id) } }
         for ((show, eps) in shows) {
-            item(key = "show-$show") { Text(show, Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp), style = MaterialTheme.typography.titleLarge) }
+            item(key = "show-$show") { Heading(show) }
             items(eps.sortedWith(compareBy({ it.parentIndex ?: 0 }, { it.index ?: 0 })), key = { it.id }) {
                 DownloadRow(it, states[it.id], { play(it, null, null, null) }) { dl.remove(it.id) }
             }
@@ -74,22 +79,25 @@ fun DownloadsScreen() {
         if (foreign.isNotEmpty()) item {
             Text(
                 if (foreign.size == 1) "1 download from another account" else "${foreign.size} downloads from other accounts",
-                Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = Sub,
+                Modifier.margins().padding(vertical = 16.dp), style = MaterialTheme.typography.bodySmall, color = Sub,
             )
         }
     }
 }
 
 @Composable
+private fun Heading(title: String) = if (isGlass) GlassSection(title) else Text(title, Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp), style = MaterialTheme.typography.titleLarge)
+
+@Composable
 private fun DownloadRow(item: Item, state: DownloadInfo?, onPlay: () -> Unit, onDelete: () -> Unit) {
     val done = state?.done == true
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = done, onClick = onPlay).padding(horizontal = 16.dp, vertical = 6.dp),
+        Modifier.wideRow(onPlay, enabled = done, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(128.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(8.dp))) {
             Picture(item.thumb ?: item.poster, 128.dp, Modifier.fillMaxSize())
-            if (done) Icon(Icons.Rounded.PlayArrow, null, Modifier.align(Alignment.Center))
+            if (done) Icon(Icons.Rounded.PlayArrow, null, Modifier.align(Alignment.Center), tint = Color.White)
             ProgressLine(item, Modifier.align(Alignment.BottomCenter))
         }
         Column(Modifier.weight(1f)) {
@@ -111,6 +119,6 @@ private fun DownloadRow(item: Item, state: DownloadInfo?, onPlay: () -> Unit, on
                 LinearProgressIndicator({ state.percent / 100f }, Modifier.fillMaxWidth().padding(top = 4.dp), color = Glow)
             }
         }
-        IconButton(onDelete) { Icon(Icons.Rounded.Delete, "Delete") }
+        IconButton(onDelete) { if (isGlass) Icon(GlassIcons.Trash, "Delete ${item.name}", Modifier.size(20.dp), tint = Sub) else Icon(Icons.Rounded.Delete, "Delete") }
     }
 }

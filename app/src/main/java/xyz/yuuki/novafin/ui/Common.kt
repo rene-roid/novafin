@@ -82,6 +82,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -175,14 +176,15 @@ fun marginValues(): PaddingValues =
 /**
  * A scrolling page: Classic's list under [top], or a glass page with [title] and [actions] in its bar.
  * Rows pad themselves with [margins]. [onRefresh] is pull to refresh.
+ * With [bleed] the glass page's first row is a picture that runs under the bar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Page(
     title: String, state: LazyListState = rememberLazyListState(), refreshing: Boolean = false, onRefresh: (() -> Unit)? = null,
-    actions: (@Composable () -> Unit)? = null, top: @Composable () -> Unit = { PageTop(title) }, content: LazyListScope.() -> Unit,
+    actions: (@Composable () -> Unit)? = null, top: @Composable () -> Unit = { PageTop(title) }, bleed: Boolean = false, content: LazyListScope.() -> Unit,
 ) {
-    if (isGlass) return GlassPage(title, state = state, refreshing = refreshing, onRefresh = onRefresh, actions = actions, content = content)
+    if (isGlass) return GlassPage(title, state = state, refreshing = refreshing, onRefresh = onRefresh, actions = actions, bleed = bleed, content = content)
     val list = @Composable {
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(bottom = 32.dp)) {
             item { top() }
@@ -382,9 +384,8 @@ fun ErrorState(message: String, onRetry: (() -> Unit)?, modifier: Modifier = Mod
 
 @Composable
 fun Empty(message: String, action: String? = null, onAction: () -> Unit = {}) {
-    if (isGlass) return GlassEmptyState(message, action = action?.let { { GlassButton(it, onAction) } })
     Column(Modifier.fillMaxWidth().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = Sub)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = Sub, textAlign = if (isGlass) TextAlign.Center else null)
         if (action != null) AuroraButton(onAction, Modifier.padding(top = 12.dp)) { Text(action) }
     }
 }
