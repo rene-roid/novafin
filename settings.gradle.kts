@@ -19,6 +19,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // liquid-glass-kit isn't on a public repository: publish it here first (see the README).
+        mavenLocal { content { includeGroup("xyz.yuuki.glass") } }
     }
 }
 

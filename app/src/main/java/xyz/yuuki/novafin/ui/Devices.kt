@@ -105,6 +105,6 @@ private fun SessionRow(s: Session, showUser: Boolean, onContinue: () -> Unit, on
                 IconButton({ onCommand("Stop") }) { Icon(Icons.Rounded.Stop, "Stop on ${s.deviceName}") }
             }
         }
-        HorizontalDivider(Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = .08f))
+        HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .08f))
     }
 }

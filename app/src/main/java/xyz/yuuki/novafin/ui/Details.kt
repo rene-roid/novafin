@@ -1,5 +1,6 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.novafin.ui.glass.Chip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,21 +48,19 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import xyz.yuuki.novafin.ui.glass.AlertDialog
+import xyz.yuuki.novafin.ui.glass.Checkbox
+import xyz.yuuki.novafin.ui.glass.CircularProgressIndicator
+import xyz.yuuki.novafin.ui.glass.DropdownMenu
+import xyz.yuuki.novafin.ui.glass.DropdownMenuItem
+import xyz.yuuki.novafin.ui.glass.FilledTonalIconButton
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import xyz.yuuki.novafin.ui.glass.OutlinedButton
+import xyz.yuuki.novafin.ui.glass.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -180,7 +179,7 @@ private fun Title(item: Item) {
             }
         }
         if (item.genres.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(item.genres.take(4)) { g -> AssistChip({ nav.go(Route.Browse(g, genre = g)) }, { Text(g) }) }
+            items(item.genres.take(4)) { g -> Chip(g, { nav.go(Route.Browse(g, genre = g)) }) }
         }
         Gap(8.dp)
     }
@@ -235,11 +234,11 @@ private fun Actions(item: Item, refresh: () -> Unit) {
             FilledTonalIconButton({
                 played = !played
                 scope.launch { runCatching { app.api.setPlayed(item.id, played) }.onFailure { played = !played }; forgetUi("home"); refresh() }
-            }) { Icon(if (played) Icons.Rounded.CheckCircle else Icons.Rounded.Check, if (played) "Mark unwatched" else "Mark watched", tint = if (played) Violet else Color.White) }
+            }) { Icon(if (played) Icons.Rounded.CheckCircle else Icons.Rounded.Check, if (played) "Mark unwatched" else "Mark watched", tint = if (played) Violet else Ink) }
             FilledTonalIconButton({
                 fav = !fav
                 scope.launch { runCatching { app.api.setFavorite(item.id, fav) }.onFailure { fav = !fav } }
-            }) { Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favourite", tint = if (fav) Dusk else Color.White) }
+            }) { Icon(if (fav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, "Favourite", tint = if (fav) Dusk else Ink) }
             if (item.playable) FilledTonalIconButton({ addToPlaylist = true }) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") }
             target?.let { t -> FilledTonalIconButton({ nav.go(Route.WatchTogether(t.id)) }) { Icon(Icons.Rounded.Groups, "Watch together") } }
             FilledTonalIconButton({
@@ -329,7 +328,7 @@ private fun LazyListScope.body(item: Item, seasons: Load<List<Item>>?, nav: Nav,
         Section("In this collection") {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(listOf("Release date" to "PremiereDate,Ascending", "Name" to "SortName,Ascending", "Recently added" to "DateCreated,Descending")) { (label, v) ->
-                    FilterChip(order == v, { order = v }, { Text(label) }, shape = RoundedCornerShape(20.dp))
+                    Chip(label, { order = v }, selected = order == v, shape = RoundedCornerShape(20.dp))
                 }
             }
             Gap(8.dp)
@@ -357,7 +356,7 @@ private fun Seasons(item: Item, seasons: Load<List<Item>>) {
         val chips = androidx.compose.foundation.lazy.rememberLazyListState()
         LaunchedEffect(list.size) { list.indexOfFirst { it.id == season?.id }.takeIf { it > 0 }?.let { chips.scrollToItem(it) } }
         LazyRow(state = chips, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(list, key = { it.id }) { s -> FilterChip(s.id == season?.id, { selected = s.id }, { Text(s.name) }) }
+            items(list, key = { it.id }) { s -> Chip(s.name, { selected = s.id }, selected = s.id == season?.id) }
         }
         if (season != null) {
             val eps = rememberLoad("episodes:${season.id}") {

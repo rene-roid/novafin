@@ -1,5 +1,6 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.novafin.ui.glass.Chip
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
@@ -34,17 +35,16 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import xyz.yuuki.novafin.ui.glass.AlertDialog
+import xyz.yuuki.novafin.ui.glass.DropdownMenu
+import xyz.yuuki.novafin.ui.glass.DropdownMenuItem
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import xyz.yuuki.novafin.ui.glass.OutlinedButton
+import xyz.yuuki.novafin.ui.glass.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -190,7 +190,7 @@ fun PlaylistScreen(id: String, name: String) {
                             AuroraButton({ playQueue(ctx, items, 0) }) { Icon(Icons.Rounded.PlayArrow, null); Text("Play all", Modifier.padding(start = 6.dp)) }
                             OutlinedButton({ playQueue(ctx, items.shuffled(), 0) }, Modifier.heightIn(min = 48.dp)) { Icon(Icons.Rounded.Shuffle, null, Modifier.size(18.dp)); Text("Shuffle", Modifier.padding(start = 6.dp)) }
                         }
-                        FilterChip(edit, { edit = !edit }, { Text("Edit") }, shape = RoundedCornerShape(20.dp))
+                        Chip("Edit", { edit = !edit }, selected = edit, shape = RoundedCornerShape(20.dp))
                     }
                 }
                 note?.let { Text(it, Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall, color = Sub) }
@@ -272,7 +272,7 @@ fun AddToPlaylistDialog(item: Item, onDismiss: () -> Unit) {
                 else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(false to "Add to the end", true to "Add to the start").forEach { (v, label) ->
-                            FilterChip(top == v, { top = v; app.prefs.playlistAddToTop = v }, { Text(label) }, shape = RoundedCornerShape(20.dp))
+                            Chip(label, { top = v; app.prefs.playlistAddToTop = v }, selected = top == v, shape = RoundedCornerShape(20.dp))
                         }
                     }
                     Gap(8.dp)
@@ -343,7 +343,7 @@ fun FavoritesScreen() {
             Column {
                 PageTop("Favourites")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FavType.entries.forEach { t -> FilterChip(type == t, { type = t }, { Text(t.label) }, shape = RoundedCornerShape(20.dp)) }
+                    FavType.entries.forEach { t -> Chip(t.label, { type = t }, selected = type == t, shape = RoundedCornerShape(20.dp)) }
                     Box {
                         OutlinedButton({ menu = true }, Modifier.heightIn(min = 48.dp)) {
                             Text("Sort: ${favSorts.firstOrNull { it.second == sort }?.first ?: "Name"}")

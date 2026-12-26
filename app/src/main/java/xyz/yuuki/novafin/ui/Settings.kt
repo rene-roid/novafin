@@ -32,17 +32,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import xyz.yuuki.novafin.ui.glass.AlertDialog
+import xyz.yuuki.novafin.ui.glass.HorizontalDivider
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import xyz.yuuki.novafin.ui.glass.OutlinedTextField
+import xyz.yuuki.novafin.ui.glass.RadioButton
+import xyz.yuuki.novafin.ui.glass.Slider
+import xyz.yuuki.novafin.ui.glass.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -137,7 +137,7 @@ fun PageTop(title: String) {
 
 @Composable
 private fun Group(title: String) {
-    HorizontalDivider(Modifier.padding(top = 16.dp), color = Color.White.copy(alpha = .08f))
+    HorizontalDivider(Modifier.padding(top = 16.dp), color = Ink.copy(alpha = .08f))
     Text(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet)
 }
 
@@ -306,7 +306,7 @@ private fun SettingsContent(section: SettingsSection) {
         SettingsSection.Quality -> {
             Choice("On Wi-Fi", streamPresets, { Quality.of(p.qualityWifi) }) { p.qualityWifi = it.name }
             Choice("On mobile data", streamPresets, { Quality.of(p.qualityMobile) }) { p.qualityMobile = it.name }
-            HorizontalDivider(Modifier.padding(top = 16.dp), color = Color.White.copy(alpha = .08f))
+            HorizontalDivider(Modifier.padding(top = 16.dp), color = Ink.copy(alpha = .08f))
             Row2("Advanced", "Conversion and data saving", { advanced = !advanced }) { Icon(if (advanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (advanced) "Collapse" else "Expand", tint = Faint) }
             if (advanced) {
                 Toggle("Smart original", "Play the original file when it's already smaller than the preset", { p.smartOriginal }) { p.smartOriginal = it }
@@ -513,7 +513,7 @@ fun AddressesScreen() {
             Row2("Automatic", if (pinned == null) "Using the best address" else "Pinned to one address", { pinned = null; p.pinned = null; scope.launch { app.api.pickBest() } }) {
                 RadioButton(pinned == null, { pinned = null; p.pinned = null; scope.launch { app.api.pickBest() } })
             }
-            HorizontalDivider(color = Color.White.copy(alpha = .08f))
+            HorizontalDivider(color = Ink.copy(alpha = .08f))
         }
         itemsIndexed(list, key = { _, a -> a.url }) { i, a ->
             val ms = latency[a.url]
@@ -522,7 +522,7 @@ fun AddressesScreen() {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(when { !known -> Faint; ms == null -> Dusk; else -> Color(0xFF7EE0A1) }))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(a.label + if (a.url == active) " · in use" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = if (a.url == active) Glow else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(a.label + if (a.url == active) " · in use" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = if (a.url == active) Glow else Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             addressKind(a.url).name, Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Raised2).padding(horizontal = 6.dp, vertical = 2.dp),
                             style = MaterialTheme.typography.labelSmall, color = Sub,

@@ -1,5 +1,6 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.novafin.ui.glass.Chip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -20,12 +21,10 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import xyz.yuuki.novafin.ui.glass.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,15 +62,14 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import xyz.yuuki.novafin.ui.glass.CircularProgressIndicator
+import xyz.yuuki.novafin.ui.glass.DropdownMenu
+import xyz.yuuki.novafin.ui.glass.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.HorizontalDivider
+import xyz.yuuki.novafin.ui.glass.ModalBottomSheet
+import xyz.yuuki.novafin.ui.glass.OutlinedButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -170,10 +168,10 @@ fun LibraryScreen() {
                 Header("Library", inGrid = true)
                 if (views.error != null && all.isEmpty()) ErrorState(views.error, views.refresh)
                 LazyRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { AssistChip({ nav.go(Route.Favorites) }, { Text("Favourites") }, leadingIcon = { Icon(Icons.Rounded.Favorite, null, Modifier.size(18.dp)) }, shape = RoundedCornerShape(20.dp)) }
-                    item { AssistChip({ nav.go(Route.Playlists) }, { Text("Playlists") }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistPlay, null, Modifier.size(18.dp)) }, shape = RoundedCornerShape(20.dp)) }
+                    item { Chip("Favourites", { nav.go(Route.Favorites) }, icon = Icons.Rounded.Favorite, shape = RoundedCornerShape(20.dp)) }
+                    item { Chip("Playlists", { nav.go(Route.Playlists) }, icon = Icons.AutoMirrored.Rounded.PlaylistPlay, shape = RoundedCornerShape(20.dp)) }
                     items(all, key = { it.id }) { v ->
-                        FilterChip(v.id == view?.id, { LibraryState.selected = v.id }, { Text(v.name) }, shape = RoundedCornerShape(20.dp))
+                        Chip(v.name, { LibraryState.selected = v.id }, selected = v.id == view?.id, shape = RoundedCornerShape(20.dp))
                     }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +202,7 @@ fun LibraryScreen() {
                 surprise?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = Sub) }
                 if (!filter.isEmpty) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     filter.chips.forEach { c ->
-                        InputChip(true, { setFilter(c.without) }, { Text(c.label) }, trailingIcon = { Icon(Icons.Rounded.Close, "Remove ${c.label}", Modifier.size(18.dp)) })
+                        Chip(c.label, { setFilter(c.without) }, selected = true, remove = "Remove ${c.label}")
                     }
                     TextButton({ setFilter(LibraryFilter()) }) { Text("Clear all") }
                 }
@@ -260,13 +258,13 @@ private fun FilterSheet(view: Item, f: LibraryFilter, onChange: (LibraryFilter) 
             }
             Title("Watched")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Watched.entries.forEach { w -> FilterChip(f.watched == w, { onChange(f.copy(watched = w)) }, { Text(w.label) }) }
+                Watched.entries.forEach { w -> Chip(w.label, { onChange(f.copy(watched = w)) }, selected = f.watched == w) }
             }
             Title("Favourites")
-            FilterChip(f.favourites, { onChange(f.copy(favourites = !f.favourites)) }, { Text("Favourites only") })
+            Chip("Favourites only", { onChange(f.copy(favourites = !f.favourites)) }, selected = f.favourites)
             Title("Genres")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                facets.data?.genres.orEmpty().forEach { g -> FilterChip(g in f.genres, { onChange(f.copy(genres = f.genres.toggle(g))) }, { Text(g) }) }
+                facets.data?.genres.orEmpty().forEach { g -> Chip(g, { onChange(f.copy(genres = f.genres.toggle(g))) }, selected = g in f.genres) }
             }
             if (facets.data == null) {
                 if (facets.error != null) ErrorState(facets.error, facets.refresh) else CircularProgressIndicator(Modifier.padding(8.dp).size(24.dp), strokeWidth = 2.dp)
@@ -274,16 +272,16 @@ private fun FilterSheet(view: Item, f: LibraryFilter, onChange: (LibraryFilter) 
             if (facets.data?.ratings?.isNotEmpty() == true) {
                 Title("Rating")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    facets.data.ratings.forEach { g -> FilterChip(g in f.ratings, { onChange(f.copy(ratings = f.ratings.toggle(g))) }, { Text(g) }) }
+                    facets.data.ratings.forEach { g -> Chip(g, { onChange(f.copy(ratings = f.ratings.toggle(g))) }, selected = g in f.ratings) }
                 }
             }
             Title("Decades")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                decades.forEach { d -> FilterChip(d in f.decades, { onChange(f.copy(decades = f.decades.toggle(d))) }, { Text("${d}s") }) }
+                decades.forEach { d -> Chip("${d}s", { onChange(f.copy(decades = f.decades.toggle(d))) }, selected = d in f.decades) }
             }
             Title("Resolution")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Resolution.entries.forEach { r -> FilterChip(f.resolution == r, { onChange(f.copy(resolution = r.takeIf { f.resolution != r })) }, { Text(r.label) }) }
+                Resolution.entries.forEach { r -> Chip(r.label, { onChange(f.copy(resolution = r.takeIf { f.resolution != r })) }, selected = f.resolution == r) }
             }
         }
     }
@@ -346,7 +344,7 @@ fun SearchScreen() {
                     }),
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SearchType.entries.forEach { t -> FilterChip(type == t, { type = t }, { Text(t.label) }, shape = RoundedCornerShape(20.dp)) }
+                    SearchType.entries.forEach { t -> Chip(t.label, { type = t }, selected = type == t, shape = RoundedCornerShape(20.dp)) }
                 }
             }
         }

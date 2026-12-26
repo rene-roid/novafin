@@ -101,6 +101,8 @@ import xyz.yuuki.novafin.ui.SearchScreen
 import xyz.yuuki.novafin.ui.SettingsPageScreen
 import xyz.yuuki.novafin.ui.SettingsScreen
 import xyz.yuuki.novafin.ui.Sub
+import xyz.yuuki.novafin.ui.glass.GlassShell
+import xyz.yuuki.novafin.ui.glass.isGlass
 import xyz.yuuki.novafin.ui.isTablet
 
 class MainActivity : ComponentActivity() {
@@ -135,11 +137,15 @@ class MainActivity : ComponentActivity() {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
-            NovafinTheme {
-                val loggedIn by App.it.loggedIn.collectAsStateWithLifecycle()
-                Box(Modifier.fillMaxSize()) {
-                    Cosmos(Modifier.fillMaxSize())
-                    if (loggedIn) Shell(openId) { openId = null } else LoginScreen()
+            val loggedIn by App.it.loggedIn.collectAsStateWithLifecycle()
+            // Above the theme, so changing the style leaves you where you were.
+            val nav = remember(loggedIn) { Nav() }
+            CompositionLocalProvider(LocalNav provides nav) {
+                NovafinTheme {
+                    Box(Modifier.fillMaxSize()) {
+                        if (isGlass) Box(Modifier.fillMaxSize().background(Bg)) else Cosmos(Modifier.fillMaxSize())
+                        if (loggedIn) Shell(openId) { openId = null } else LoginScreen()
+                    }
                 }
             }
         }
@@ -157,7 +163,7 @@ private val tabs = listOf(
 
 @Composable
 private fun Shell(openId: String?, opened: () -> Unit) {
-    val nav = remember { Nav() }
+    val nav = LocalNav.current
     LaunchedEffect(openId) { openId?.let { nav.go(Route.Details(it)); opened() } }
     val tablet = isTablet()
     val online by App.it.api.online.collectAsStateWithLifecycle()
@@ -177,70 +183,69 @@ private fun Shell(openId: String?, opened: () -> Unit) {
         if (!App.it.api.online.value && nav.stack.toList() == listOf(Route.Home)) nav.tab(Route.Downloads)
     }
 
-    CompositionLocalProvider(LocalNav provides nav) {
-        Row(Modifier.fillMaxSize()) {
-            if (tablet) NavigationRail(
-                Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
-                containerColor = Color.Transparent,
-            ) {
-                Spacer(Modifier.padding(top = 8.dp))
-                for (t in tabs) NavigationRailItem(
-                    root == t.route, { nav.tab(t.route) }, { Icon(if (root == t.route) t.selectedIcon else t.icon, t.label) }, label = { Text(t.label) },
-                    colors = NavigationRailItemDefaults.colors(indicatorColor = Glow.copy(alpha = .14f), selectedIconColor = Glow, selectedTextColor = Glow, unselectedIconColor = Sub, unselectedTextColor = Sub),
-                )
-                Spacer(Modifier.weight(1f))
-                NavigationRailItem(
-                    root == Route.Settings, { nav.tab(Route.Settings) },
-                    { Icon(if (root == Route.Settings) Icons.Rounded.Settings else Icons.Outlined.Settings, "Settings") }, label = { Text("Settings") },
-                    colors = NavigationRailItemDefaults.colors(indicatorColor = Glow.copy(alpha = .14f), selectedIconColor = Glow, selectedTextColor = Glow, unselectedIconColor = Sub, unselectedTextColor = Sub),
+    if (isGlass) return GlassShell(banner, bannerText[0]) { Screen(it) }
+
+    Row(Modifier.fillMaxSize()) {
+        if (tablet) NavigationRail(
+            Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
+            containerColor = Color.Transparent,
+        ) {
+            Spacer(Modifier.padding(top = 8.dp))
+            for (t in tabs) NavigationRailItem(
+                root == t.route, { nav.tab(t.route) }, { Icon(if (root == t.route) t.selectedIcon else t.icon, t.label) }, label = { Text(t.label) },
+                colors = NavigationRailItemDefaults.colors(indicatorColor = Glow.copy(alpha = .14f), selectedIconColor = Glow, selectedTextColor = Glow, unselectedIconColor = Sub, unselectedTextColor = Sub),
+            )
+            Spacer(Modifier.weight(1f))
+            NavigationRailItem(
+                root == Route.Settings, { nav.tab(Route.Settings) },
+                { Icon(if (root == Route.Settings) Icons.Rounded.Settings else Icons.Outlined.Settings, "Settings") }, label = { Text("Settings") },
+                colors = NavigationRailItemDefaults.colors(indicatorColor = Glow.copy(alpha = .14f), selectedIconColor = Glow, selectedTextColor = Glow, unselectedIconColor = Sub, unselectedTextColor = Sub),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            AnimatedVisibility(banner != null) {
+                Text(
+                    bannerText[0], Modifier.fillMaxWidth().background(Dusk.copy(alpha = .9f)).statusBarsPadding().padding(4.dp),
+                    color = Bg, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
                 )
             }
-            Column(Modifier.weight(1f)) {
-                AnimatedVisibility(banner != null) {
-                    Text(
-                        bannerText[0], Modifier.fillMaxWidth().background(Dusk.copy(alpha = .9f)).statusBarsPadding().padding(4.dp),
-                        color = Bg, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
-                    )
-                }
-                // The banner already covers the status bar.
-                Box(Modifier.weight(1f).then(if (banner == null) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars))) {
-                    NavDisplay(
-                        backStack = nav.stack,
-                        onBack = { nav.back() },
-                        transitionSpec = { (slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith fadeOut(tween(160)) },
-                        popTransitionSpec = { fadeIn(tween(200)) togetherWith (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(220))) },
-                        predictivePopTransitionSpec = { fadeIn(tween(200)) togetherWith (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(220))) },
-                        entryProvider = { r ->
-                            NavEntry(r) {
-                                when (r) {
-                                    Route.Home -> HomeScreen()
-                                    Route.Library -> LibraryScreen()
-                                    Route.Search -> SearchScreen()
-                                    Route.Downloads -> DownloadsScreen()
-                                    Route.Settings -> SettingsScreen()
-                                    Route.Addresses -> AddressesScreen()
-                                    Route.Devices -> DevicesScreen()
-                                    Route.Playlists -> PlaylistsScreen()
-                                    is Route.Playlist -> PlaylistScreen(r.id, r.name)
-                                    Route.Favorites -> FavoritesScreen()
-                                    Route.AddAccount -> LoginScreen(adding = true)
-                                    is Route.WatchTogether -> WatchTogetherScreen(r.itemId)
-                                    is Route.Details -> DetailsScreen(r.id)
-                                    is Route.Browse -> BrowseScreen(r)
-                                    is Route.SettingsPage -> SettingsPageScreen(r.section)
-                                }
-                            }
-                        },
-                    )
-                }
-                CastBar()
-                if (!tablet) NavigationBar(containerColor = Bg.copy(alpha = .78f)) {
-                    for (t in tabs) NavigationBarItem(
-                        root == t.route, { nav.tab(t.route) }, { Icon(if (root == t.route) t.selectedIcon else t.icon, t.label) }, label = { Text(t.label) },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Glow.copy(alpha = .14f), selectedIconColor = Glow, selectedTextColor = Glow, unselectedIconColor = Sub, unselectedTextColor = Sub),
-                    )
-                }
+            // The banner already covers the status bar.
+            Box(Modifier.weight(1f).then(if (banner == null) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars))) {
+                NavDisplay(
+                    backStack = nav.stack,
+                    onBack = { nav.back() },
+                    transitionSpec = { (slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith fadeOut(tween(160)) },
+                    popTransitionSpec = { fadeIn(tween(200)) togetherWith (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(220))) },
+                    predictivePopTransitionSpec = { fadeIn(tween(200)) togetherWith (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(220))) },
+                    entryProvider = { r -> NavEntry(r) { Screen(r) } },
+                )
+            }
+            CastBar()
+            if (!tablet) NavigationBar(containerColor = Bg.copy(alpha = .78f)) {
+                for (t in tabs) NavigationBarItem(
+                    root == t.route, { nav.tab(t.route) }, { Icon(if (root == t.route) t.selectedIcon else t.icon, t.label) }, label = { Text(t.label) },
+                    colors = NavigationBarItemDefaults.colors(indicatorColor = Glow.copy(alpha = .14f), selectedIconColor = Glow, selectedTextColor = Glow, unselectedIconColor = Sub, unselectedTextColor = Sub),
+                )
             }
         }
     }
+}
+
+@Composable
+private fun Screen(r: Route) = when (r) {
+    Route.Home -> HomeScreen()
+    Route.Library -> LibraryScreen()
+    Route.Search -> SearchScreen()
+    Route.Downloads -> DownloadsScreen()
+    Route.Settings -> SettingsScreen()
+    Route.Addresses -> AddressesScreen()
+    Route.Devices -> DevicesScreen()
+    Route.Playlists -> PlaylistsScreen()
+    is Route.Playlist -> PlaylistScreen(r.id, r.name)
+    Route.Favorites -> FavoritesScreen()
+    Route.AddAccount -> LoginScreen(adding = true)
+    is Route.WatchTogether -> WatchTogetherScreen(r.itemId)
+    is Route.Details -> DetailsScreen(r.id)
+    is Route.Browse -> BrowseScreen(r)
+    is Route.SettingsPage -> SettingsPageScreen(r.section)
 }

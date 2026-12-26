@@ -28,9 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,19 +61,25 @@ data class HomeData(val resume: List<Item>, val nextUp: List<Item>, val views: L
 /** Page title with the cast button, and on phones the account button that opens settings. */
 @Composable
 fun Header(title: String, modifier: Modifier = Modifier, inGrid: Boolean = false) {
-    val nav = LocalNav.current
     // Grids already pad their content by 16 dp.
     Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = if (inGrid) 0.dp else 16.dp, end = if (inGrid) 0.dp else 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-        MediaRouteButton(Modifier.size(48.dp))
-        if (!isTablet()) Box(
-            Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(Violet).clickable(onClickLabel = "Open settings") { nav.go(Route.Settings) }.semantics { contentDescription = "Settings" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(App.it.prefs.userName?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
-            // Users without a Jellyfin picture 404 here, leaving the initial visible.
-            AsyncImage(App.it.api.userImageUrl(108), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
+        HeaderActions()
+    }
+}
+
+/** The cast button and, on phones, the account button: a [Header]'s end, or the actions of a tab's glass page. */
+@Composable
+fun HeaderActions() {
+    val nav = LocalNav.current
+    MediaRouteButton(Modifier.size(48.dp))
+    if (!isTablet()) Box(
+        Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(Violet).clickable(onClickLabel = "Open settings") { nav.go(Route.Settings) }.semantics { contentDescription = "Settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(App.it.prefs.userName?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
+        // Users without a Jellyfin picture 404 here, leaving the initial visible.
+        AsyncImage(App.it.api.userImageUrl(108), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 

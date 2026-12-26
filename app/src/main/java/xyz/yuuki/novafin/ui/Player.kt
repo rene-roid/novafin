@@ -1,5 +1,7 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.novafin.ui.glass.isGlass
+import xyz.yuuki.novafin.ui.glass.Chip
 import android.graphics.Typeface
 import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
@@ -26,8 +28,8 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VolumeDown
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Slider
+import xyz.yuuki.novafin.ui.glass.FilledTonalButton
+import xyz.yuuki.novafin.ui.glass.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -70,17 +72,15 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.CircularProgressIndicator
+import xyz.yuuki.novafin.ui.glass.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import xyz.yuuki.novafin.ui.glass.ModalBottomSheet
+import xyz.yuuki.novafin.ui.glass.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -578,7 +578,7 @@ private fun Controls(
                 if (n.item.isEpisode) Text("${n.item.episodeLabel} · ${n.item.name}", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // A TV can't follow the group's commands, so casting is off while watching together.
-            if (group != null) AssistChip({ onSheet("group") }, { Text(watchingWith(group)) }, leadingIcon = { Icon(Icons.Rounded.Groups, null, Modifier.size(18.dp)) })
+            if (group != null) Chip(watchingWith(group), { onSheet("group") }, icon = Icons.Rounded.Groups)
             else MediaRouteButton(Modifier.size(48.dp))
             IconButton({ onSheet("tracks") }) { Icon(Icons.Rounded.Subtitles, "Audio and subtitles") }
             IconButton({ onSheet("settings") }) { Icon(Icons.Rounded.Settings, "Quality and speed") }
@@ -642,6 +642,7 @@ private fun SeekBar(
             val x = (maxWidth - 160.dp) * (preview.toFloat() / d)
             Trickplay(n, preview, Modifier.align(Alignment.BottomStart).offset(x = x.coerceIn(0.dp, maxWidth - 160.dp), y = (-48).dp))
         }
+        val track = if (isGlass) listOf(Glow, Glow) else listOf(Aurora.Glow, Aurora.Sky, Aurora.Violet)
         Canvas(
             Modifier.fillMaxSize()
                 .pointerInput(d) { detectTapGestures { onSeek(at(it.x)); onDone() } }
@@ -664,13 +665,13 @@ private fun SeekBar(
             bar(1f, Color.White.copy(alpha = .22f))
             bar(buffered.toFloat() / d, Color.White.copy(alpha = .4f))
             val played = (shown.toFloat() / d).coerceIn(0f, 1f)
-            drawRoundRect(Brush.horizontalGradient(listOf(Glow, Sky, Violet), endX = size.width.coerceAtLeast(1f)), Offset(0f, top), Size(size.width * played, h), r)
+            drawRoundRect(Brush.horizontalGradient(track, endX = size.width.coerceAtLeast(1f)), Offset(0f, top), Size(size.width * played, h), r)
             // Chapter boundaries cut small gaps into the track.
             for (c in chapters) {
                 val cx = size.width * c / d
                 drawRect(Color.Black.copy(alpha = .7f), Offset(cx - 1.dp.toPx(), top), Size(2.dp.toPx(), h))
             }
-            drawCircle(Glow, (if (dragging) 9 else 7).dp.toPx(), Offset(size.width * (shown.toFloat() / d).coerceIn(0f, 1f), y))
+            drawCircle(track[0], (if (dragging) 9 else 7).dp.toPx(), Offset(size.width * (shown.toFloat() / d).coerceIn(0f, 1f), y))
         }
     }
 }
@@ -809,7 +810,7 @@ private fun SettingsSheet(n: NowPlaying, onDismiss: () -> Unit) {
                 if (!playback.syncPlay.following) {
                     Text("Speed", Modifier.padding(vertical = 8.dp), style = MaterialTheme.typography.titleMedium, color = Violet)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (s in listOf(.5f, .75f, 1f, 1.25f, 1.5f, 2f)) FilterChip(speed == s, { speed = s; playback.player.setPlaybackSpeed(s) }, { Text("${s}×") })
+                        for (s in listOf(.5f, .75f, 1f, 1.25f, 1.5f, 2f)) Chip("${s}×", { speed = s; playback.player.setPlaybackSpeed(s) }, selected = speed == s)
                     }
                 }
                 Text("Quality", Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium, color = Violet)
