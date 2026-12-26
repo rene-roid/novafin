@@ -131,7 +131,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.groups(onJoin: (Group
         when {
             load.error != null -> ErrorState(load.error, load.refresh)
             list == null -> LoadingRows()
-            list.isEmpty() -> Text("No one is watching together right now.", Modifier.margins().padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = Faint)
+            list.isEmpty() -> Text("No one is watching together right now.", Modifier.margins().padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = if (isGlass) Sub else Faint)
             else -> for (g in list) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(g.name, style = MaterialTheme.typography.bodyLarge)

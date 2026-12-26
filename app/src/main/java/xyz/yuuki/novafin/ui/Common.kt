@@ -334,7 +334,7 @@ fun ThumbCard(item: Item, width: Dp, modifier: Modifier = Modifier, onClick: () 
 
 @Composable
 fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.padding(top = 18.dp)) {
+    Column(if (isGlass) Modifier else Modifier.padding(top = 18.dp)) {
         if (isGlass) GlassSection(title) else Text(title, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
         content()
     }

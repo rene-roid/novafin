@@ -1,5 +1,7 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.glass.material.behindControls
+import xyz.yuuki.glass.material.glass
 import xyz.yuuki.glass.page.GlassCard
 import xyz.yuuki.novafin.ui.glass.isGlass
 import androidx.compose.foundation.background
@@ -14,7 +16,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -46,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.media3.cast.MediaRouteButton
 import coil3.compose.AsyncImage
@@ -72,11 +74,11 @@ fun Header(title: String, modifier: Modifier = Modifier, inGrid: Boolean = false
 
 /** The cast button and, on phones, the account button: a [Header]'s end, or the actions of a tab's glass page. */
 @Composable
-fun HeaderActions() {
+fun HeaderActions() = Row(verticalAlignment = Alignment.CenterVertically) {
     val nav = LocalNav.current
-    MediaRouteButton(Modifier.size(48.dp))
+    if (isGlass) Box(Modifier.size(44.dp).glass(behindControls(), CircleShape), Alignment.Center) { MediaRouteButton(Modifier.size(44.dp)) } else MediaRouteButton(Modifier.size(48.dp))
     if (!isTablet()) Box(
-        Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(Violet).clickable(onClickLabel = "Open settings") { nav.go(Route.Settings) }.semantics { contentDescription = "Settings" },
+        Modifier.padding(start = if (isGlass) 8.dp else 4.dp).size(if (isGlass) 44.dp else 36.dp).clip(CircleShape).background(Violet).clickable(onClickLabel = "Open settings") { nav.go(Route.Settings) }.semantics { contentDescription = "Settings" },
         contentAlignment = Alignment.Center,
     ) {
         Text(App.it.prefs.userName?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
@@ -171,7 +173,10 @@ private fun OtherDevice(session: Session, onContinue: () -> Unit, onClose: () ->
 @Composable
 private fun Hero(item: Item, onPlay: () -> Unit) {
     val nav = LocalNav.current
-    Box(Modifier.fillMaxWidth().heightIn(min = 380.dp).height(460.dp).clickable { nav.open(item) }) {
+    // On a phone on its side the whole of it still fits.
+    val height = if (isGlass) minOf(460.dp, LocalConfiguration.current.screenHeightDp.dp * .75f) else 460.dp
+    val quiet = if (isGlass) Ink else Sub
+    Box(Modifier.fillMaxWidth().height(height).clickable { nav.open(item) }) {
         Picture(item.backdrop ?: item.thumb, 1600.dp, Modifier.fillMaxSize().scrim())
         if (!isGlass) {
             TopScrim()
@@ -181,8 +186,8 @@ private fun Hero(item: Item, onPlay: () -> Unit) {
             val logo = item.logo
             if (logo != null) AsyncImage(imageModel(logo, 360.dp), item.seriesName ?: item.name, Modifier.height(96.dp).widthIn(max = 360.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
             else Text(item.seriesName ?: item.name, style = MaterialTheme.typography.displaySmall)
-            Text(listOfNotNull(item.episodeLabel, item.name.takeIf { item.isEpisode }).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Sub)
-            item.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Sub, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+            Text(listOfNotNull(item.episodeLabel, item.name.takeIf { item.isEpisode }).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = quiet)
+            item.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = quiet, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             AuroraButton(onPlay) {
                 Icon(Icons.Rounded.PlayArrow, null)
                 Spacer(Modifier.width(6.dp))

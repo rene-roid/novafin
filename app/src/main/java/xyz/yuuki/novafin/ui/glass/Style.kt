@@ -32,8 +32,7 @@ fun pickGlass(glass: Boolean) {
 fun rememberNovafinGlass(): GlassStyle {
     val context = LocalContext.current
     remember {
-        val saved = context.getSharedPreferences("glass_style", Context.MODE_PRIVATE)
-        if ("accent" !in saved) saved.edit { putInt("accent", Aurora.Violet.toArgb()) }
+        context.getSharedPreferences("glass_style", Context.MODE_PRIVATE).also { if ("accent" !in it) it.edit { putInt("accent", Aurora.Violet.toArgb()) } }
     }
     return rememberSavedGlassStyle()
 }

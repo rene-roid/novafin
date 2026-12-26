@@ -1,5 +1,6 @@
 package xyz.yuuki.novafin.ui
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -307,6 +308,7 @@ fun LibraryScreen() {
                 GlassMenuItem("Surprise me", GlassIcons.Shuffle, onClick = ::surpriseMe)
             }
         }
+        Spacer(Modifier.width(8.dp))
         HeaderActions()
     }) {
         item(key = "top") { top() }

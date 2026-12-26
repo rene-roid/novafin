@@ -289,7 +289,7 @@ private fun AppearanceSettings() {
 }
 
 private val accents = listOf(
-    Aurora.Violet to "Violet", Aurora.Sky to "Sky", Aurora.Glow to "Teal", Color(0xFF34C759) to "Green",
+    Aurora.Violet to "Violet", Aurora.Sky to "Sky", Aurora.Glow to "Teal",
     Color(0xFFFFB340) to "Amber", Color(0xFFFF6B5E) to "Coral", Aurora.Dusk to "Pink",
 )
 
