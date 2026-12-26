@@ -27,6 +27,7 @@ downloads that sync back when you're online again, and audio and subtitle choice
 - ⬇️ **Downloads** — original files or transcoded HLS at a chosen preset, season downloads, keep-next-N episodes per show, storage limit, auto-delete watched, Wi-Fi only, SD card support
 - 🔄 **Offline Sync** — watch progress made offline is queued and merged back on reconnect; the newest device wins
 - 🌐 **Multiple Addresses** — LAN, Tailscale and public addresses for one server, raced in the background so the best one is always used, switching mid-stream without interruption
+- 📡 **Finds Your Server** — servers on the local network are listed at sign-in, and found again if their local address changes; Android 17 asks for the "Nearby devices" permission for this
 - 📺 **Chromecast** — hands playback to the TV from the current position, keeps reporting progress, and keeps playing with the phone off
 - 🖼 **Picture-in-Picture** — keep watching while browsing the app, or let audio continue in the background
 - ⏭ **Skip Intro & Autoplay** — skip intro and recap segments, autoplay the next episode

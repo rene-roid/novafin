@@ -616,6 +616,9 @@ fun AddressesScreen() {
         scope.launch { app.api.pickBest() }
     }
 
+    val lanAllowed by app.lanAllowed.collectAsStateWithLifecycle()
+    // The app can have found the server at a new address (see App.findLan).
+    LaunchedEffect(active) { list = p.addresses }
     LaunchedEffect(Unit) {
         app.api.pickBest()
         suggestion = withContext(Dispatchers.IO) { runCatching { Api.publicInfo(active ?: "").localAddress?.let(::normalizeAddress) }.getOrNull() }
@@ -631,9 +634,10 @@ fun AddressesScreen() {
         val ms = latency[a.url]
         return when { a.url !in latency -> "Checking…"; ms == null -> "Not reachable"; else -> "$ms ms" } + if (a.tv) " · reachable from TV" else ""
     }
-    val about = "Novafin checks every address and uses the best one that answers, earlier ones first when they're nearly as fast. It re-checks when the network changes, when a request fails and every few minutes."
+    val about = "Novafin checks every address and uses the best one that answers, earlier ones first when they're nearly as fast. It re-checks when the network changes, when a request fails and every few minutes, and finds the server again if its local address changes."
 
     Page("Server addresses") {
+        if (!lanAllowed) item { Box(Modifier.margins().padding(vertical = 8.dp)) { LanNotice() } }
         if (isGlass) {
             item { GlassGroup(footer = about) { GlassSwitchRow("Automatic", pinned == null, { pin(if (it) null else active ?: list.firstOrNull()?.url) }, subtitle = if (pinned == null) "Using the best address" else "Pinned to one address") } }
             item {

@@ -133,9 +133,11 @@ class MainActivity : ComponentActivity() {
         // Not on recreation: the same intent would start the video again.
         if (savedInstanceState == null) widgetIntent(intent)
         enableEdgeToEdge(SystemBarStyle.dark(AndroidColor.TRANSPARENT), SystemBarStyle.dark(AndroidColor.TRANSPARENT))
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        val ask = listOfNotNull(
+            Manifest.permission.ACCESS_LOCAL_NETWORK.takeIf { !lanAllowed(this) },
+            Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 && checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED },
+        )
+        if (ask.isNotEmpty()) registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}.launch(ask.toTypedArray())
         setContent {
             val loggedIn by App.it.loggedIn.collectAsStateWithLifecycle()
             // Above the theme, so changing the style leaves you where you were.

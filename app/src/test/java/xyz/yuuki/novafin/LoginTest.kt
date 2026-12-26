@@ -24,6 +24,23 @@ class LoginTest {
         assertNull(parseDiscovery("""{"Address":"http://192.168.1.10:8096","Name":"Home"}"""))
     }
 
+    @Test fun scansTheRestOfTheNetwork() {
+        val hosts = scanHosts("192.168.68.67")
+        assertEquals(253, hosts.size)
+        assertTrue("192.168.68.63" in hosts && "192.168.68.67" !in hosts)
+        assertTrue(sameLan("192.168.68.67", "192.168.68.63"))
+        assertFalse(sameLan("192.168.68.67", "192.168.6.67"))
+        assertFalse(sameLan("jellyfin.local", "jellyfin.example"))
+    }
+
+    @Test fun aNewLocalAddressTakesTheOldOnesPlace() {
+        val old = Address("http://192.168.1.5:8091", "Home", tv = true)
+        val public = Address("https://jf.example.com", "Public")
+        assertEquals(listOf(public, old.copy(url = "http://192.168.1.9:8091")), moveLan(listOf(public, old), "http://192.168.1.9:8091"))
+        assertEquals(listOf(Address("http://192.168.1.9:8091", "LAN"), public), moveLan(listOf(public), "http://192.168.1.9:8091"))
+        assertEquals(listOf(old, public), moveLan(listOf(old, public), old.url))
+    }
+
     @Test fun errorMessages() {
         val u = "http://192.168.1.10:8096"
         assertEquals("Couldn't find 192.168.1.10. Check the address.", connectError(UnknownHostException(), u))

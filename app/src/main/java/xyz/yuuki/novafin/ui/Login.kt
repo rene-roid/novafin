@@ -40,6 +40,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
+import android.Manifest
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +84,7 @@ import xyz.yuuki.novafin.addressProblem
 import xyz.yuuki.novafin.connectError
 import xyz.yuuki.novafin.discoverServers
 import xyz.yuuki.novafin.isOldServer
+import xyz.yuuki.novafin.lanIps
 import xyz.yuuki.novafin.probeServer
 import xyz.yuuki.novafin.NotJellyfinException
 import xyz.yuuki.novafin.normalizeAddress
@@ -98,10 +107,12 @@ fun LoginScreen(adding: Boolean = false) {
     var found by remember { mutableStateOf<List<DiscoveredServer>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchKey by remember { mutableStateOf(0) }
-    LaunchedEffect(server == null, searchKey) {
-        if (server != null) return@LaunchedEffect
+    val lanAllowed by app.lanAllowed.collectAsStateWithLifecycle()
+    LaunchedEffect(server == null, searchKey, lanAllowed) {
+        if (server != null || !lanAllowed) return@LaunchedEffect
         searching = true
-        found = discoverServers()
+        found = emptyList()
+        discoverServers(lanIps(app)).collect { s -> if (found.none { it.id == s.id }) found += s }
         searching = false
     }
 
@@ -199,10 +210,10 @@ fun LoginScreen(adding: Boolean = false) {
             AuroraButton({ connect() }, across, enabled = address.isNotBlank() && problem == null && !busy) { Text(if (busy) "Connecting…" else "Continue") }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Servers on this network", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                TextButton({ searchKey++ }, enabled = !searching && !busy) { Text("Search again") }
+                TextButton({ searchKey++ }, enabled = lanAllowed && !searching && !busy) { Text("Search again") }
             }
-            if (searching) Text("Looking for servers…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
-            else if (found.isEmpty()) Text("None found. Type the address instead.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
+            if (!lanAllowed) LanNotice()
+            else if (found.isEmpty()) Text(if (searching) "Looking for servers…" else "None found. Type the address instead.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth())
             else if (isGlass) Column(card) {
                 found.forEach { d -> GlassGroupRow(d.name, subtitle = d.address, icon = GlassIcons.Server, enabled = !busy, onClick = { address = d.address; connect(d.address) }) }
             } else found.forEach { d ->
@@ -290,5 +301,23 @@ fun LoginScreen(adding: Boolean = false) {
             logo()
             step()
         }
+    }
+}
+
+/** Says why a server at home can't be reached while Android 17 keeps the app off the local network, and asks for it. */
+@Composable
+fun LanNotice() {
+    val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
+    val activity = LocalActivity.current ?: return
+    var couldAsk by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        // Refused twice, Android stops asking and only its settings can change it.
+        if (!ok && !couldAsk && !activity.shouldShowRequestPermissionRationale(permission)) {
+            activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()))
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text("Android isn't letting Novafin use your local network, so it can't reach a server at home. Android calls this permission \"Nearby devices\".", style = MaterialTheme.typography.bodyMedium)
+        TextButton({ couldAsk = activity.shouldShowRequestPermissionRationale(permission); ask.launch(permission) }) { Text("Allow access") }
     }
 }
