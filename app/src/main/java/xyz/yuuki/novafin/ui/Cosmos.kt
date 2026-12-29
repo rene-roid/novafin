@@ -98,7 +98,7 @@ half4 main(float2 p) {
 @RequiresApi(33)
 private class AuroraShader {
     private val shader = RuntimeShader(AURORA_AGSL).apply {
-        for ((name, c) in listOf("teal" to Glow, "sky" to Sky, "violet" to Violet, "pink" to Dusk)) setFloatUniform(name, c.red, c.green, c.blue)
+        for ((name, c) in listOf("teal" to Aurora.Glow, "sky" to Aurora.Sky, "violet" to Aurora.Violet, "pink" to Aurora.Dusk)) setFloatUniform(name, c.red, c.green, c.blue)
     }
 
     fun brush(w: Float, h: Float, region: Float, t: Float): ShaderBrush {
@@ -110,9 +110,9 @@ private class AuroraShader {
 }
 
 private val ribbons = listOf(
-    Ribbon(.17f, .15f, .04f, 1.4f, .05f, 0f, listOf(Glow, Sky)),
-    Ribbon(.24f, .17f, .05f, 1.0f, -.035f, 2f, listOf(Sky, Violet)),
-    Ribbon(.12f, .10f, .03f, 2.1f, .07f, 4f, listOf(Violet, Dusk)),
+    Ribbon(.17f, .15f, .04f, 1.4f, .05f, 0f, listOf(Aurora.Glow, Aurora.Sky)),
+    Ribbon(.24f, .17f, .05f, 1.0f, -.035f, 2f, listOf(Aurora.Sky, Aurora.Violet)),
+    Ribbon(.12f, .10f, .03f, 2.1f, .07f, 4f, listOf(Aurora.Violet, Aurora.Dusk)),
 )
 
 /**
@@ -139,7 +139,7 @@ fun Cosmos(modifier: Modifier = Modifier) {
 
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1030), Bg, Color(0xFF05050E))))
+            drawRect(Brush.verticalGradient(listOf(Color(0xFF0C1030), Aurora.Bg, Color(0xFF05050E))))
             if (aurora == null) for (r in ribbons) drawRibbon(r, if (still) 0f else seconds)
         }
         if (aurora != null) BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -226,5 +226,5 @@ private fun DrawScope.drawShootingStar(t: Float) {
         Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .9f * fade)), tail, head),
         tail, head, 1.6.dp.toPx(), StrokeCap.Round,
     )
-    drawCircle(Glow.copy(alpha = .5f * fade), 3.dp.toPx(), head)
+    drawCircle(Aurora.Glow.copy(alpha = .5f * fade), 3.dp.toPx(), head)
 }

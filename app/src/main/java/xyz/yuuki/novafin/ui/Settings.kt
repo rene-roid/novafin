@@ -1,5 +1,34 @@
 package xyz.yuuki.novafin.ui
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import xyz.yuuki.glass.controls.GlassSegments
+import xyz.yuuki.glass.controls.GlassSlider
+import xyz.yuuki.glass.icons.GlassIcons
+import xyz.yuuki.glass.material.Glyph
+import xyz.yuuki.glass.overlay.GlassMenuButton
+import xyz.yuuki.glass.overlay.GlassMenuItem
+import xyz.yuuki.glass.page.GlassChoiceRow
+import xyz.yuuki.glass.page.GlassGroup
+import xyz.yuuki.glass.page.GlassGroupContent
+import xyz.yuuki.glass.page.GlassGroupFooter
+import xyz.yuuki.glass.page.GlassGroupRow
+import xyz.yuuki.glass.page.GlassMenuRow
+import xyz.yuuki.glass.page.GlassPage
+import xyz.yuuki.glass.page.GlassSwitchRow
+import xyz.yuuki.glass.page.LocalPane
+import xyz.yuuki.glass.theme.Appearance
+import xyz.yuuki.glass.theme.GlassStyle
+import xyz.yuuki.glass.theme.GlassTheme
+import xyz.yuuki.glass.theme.glassSupported
+import xyz.yuuki.novafin.ui.glass.isGlass
+import xyz.yuuki.novafin.ui.glass.pickGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,17 +61,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import xyz.yuuki.novafin.ui.glass.AlertDialog
+import xyz.yuuki.novafin.ui.glass.HorizontalDivider
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
+import xyz.yuuki.novafin.ui.glass.OutlinedTextField
+import xyz.yuuki.novafin.ui.glass.RadioButton
+import xyz.yuuki.novafin.ui.glass.Slider
+import xyz.yuuki.novafin.ui.glass.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +122,7 @@ private val colors = listOf(0xFFFFFFFF.toInt() to "White", 0xFFFFE9D2.toInt() to
 
 enum class SettingsSection(val title: String, val icon: ImageVector) {
     Account("Account & servers", Icons.Rounded.Person),
+    Appearance("Appearance", Icons.Rounded.Palette),
     Home("Home screen", Icons.Rounded.Home),
     Playback("Playback", Icons.Rounded.PlayArrow),
     Languages("Languages & subtitles", Icons.Rounded.Translate),
@@ -109,6 +139,7 @@ private fun summary(s: SettingsSection): String {
     fun q(v: String?) = Quality.of(v).label.substringBefore(" ·")
     return when (s) {
         SettingsSection.Account -> "${p.serverName ?: "Jellyfin"} · ${p.addresses.size} ${if (p.addresses.size == 1) "address" else "addresses"}"
+        SettingsSection.Appearance -> if (isGlass) "Liquid Glass" else "Classic"
         SettingsSection.Home -> "${p.homeSections.size} of ${HomeSection.entries.size} rows shown"
         SettingsSection.Playback -> "${if (p.autoplayNext) "Autoplay next" else "No autoplay"} · Skip intros ${onOff(p.autoSkipIntro)}"
         SettingsSection.Languages -> "Audio: ${p.audioLangs.joinToString(", ") { languageName(it) }.ifEmpty { "server default" }} · Subtitles: ${p.subLangs.joinToString(", ") { languageName(it) }.ifEmpty { "server default" }}"
@@ -120,10 +151,7 @@ private fun summary(s: SettingsSection): String {
 
 @Composable
 fun SettingsPageScreen(section: SettingsSection) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { PageTop(section.title) }
-        item { Column(Modifier.widthIn(max = 720.dp)) { SettingsContent(section) } }
-    }
+    Page(section.title) { item { Column(if (isGlass) Modifier else Modifier.widthIn(max = 720.dp)) { SettingsContent(section) } } }
 }
 
 @Composable
@@ -135,17 +163,27 @@ fun PageTop(title: String) {
     }
 }
 
+/** Rows that belong together: a card in glass, just the rows in Classic, under [title] if they have one. */
 @Composable
-private fun Group(title: String) {
-    HorizontalDivider(Modifier.padding(top = 16.dp), color = Color.White.copy(alpha = .08f))
-    Text(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet)
+fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (isGlass) return GlassGroup(title = title, content = content)
+    Column {
+        if (title != null) {
+            HorizontalDivider(Modifier.padding(top = 16.dp), color = Ink.copy(alpha = .08f))
+            Text(title, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet)
+        }
+        content()
+    }
 }
 
 @Composable
-private fun Note(text: String) = Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = Sub)
+fun Note(text: String) =
+    if (isGlass) GlassGroupFooter(text) else Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = Sub)
 
+/** One line of a [Group]. [opens] is for what leads to another page, [danger] for what signs out or deletes. */
 @Composable
-private fun Row2(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
+fun Row2(title: String, subtitle: String? = null, onClick: (() -> Unit)? = null, opens: Boolean = false, danger: Boolean = false, trailing: @Composable () -> Unit = {}) {
+    if (isGlass) return GlassGroupRow(title, subtitle = subtitle, onClick = onClick, danger = danger, chevron = opens, trailing = trailing)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -155,20 +193,24 @@ private fun Row2(title: String, subtitle: String? = null, onClick: (() -> Unit)?
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Sub) }
         }
         trailing()
+        if (opens) Icon(Icons.Rounded.ChevronRight, null, tint = Faint)
     }
 }
 
 @Composable
 private fun Toggle(title: String, subtitle: String? = null, get: () -> Boolean, set: (Boolean) -> Unit) {
     var on by remember { mutableStateOf(get()) }
-    Row2(title, subtitle, { on = !on; set(on) }) { Switch(on, { on = it; set(it) }) }
+    if (isGlass) GlassSwitchRow(title, on, { on = it; set(it) }, subtitle = subtitle)
+    else Row2(title, subtitle, { on = !on; set(on) }) { Switch(on, { on = it; set(it) }) }
 }
 
 @Composable
 private fun <T> Choice(title: String, options: List<Pair<T, String>>, get: () -> T, set: (T) -> Unit) {
     var value by remember { mutableStateOf(get()) }
     var open by remember { mutableStateOf(false) }
-    Row2(title, options.firstOrNull { it.first == value }?.second, { open = true })
+    val label = options.firstOrNull { it.first == value }?.second
+    if (isGlass) return GlassMenuRow(title, label ?: "") { options.forEach { (v, l) -> GlassMenuItem(l, checked = v == value) { value = v; set(v) } } }
+    Row2(title, label, { open = true })
     if (open) AlertDialog(
         { open = false },
         title = { Text(title) },
@@ -189,14 +231,68 @@ private fun <T> Choice(title: String, options: List<Pair<T, String>>, get: () ->
 @Composable
 private fun SliderRow(title: String, range: ClosedFloatingPointRange<Float>, label: (Float) -> String, get: () -> Float, set: (Float) -> Unit) {
     var v by remember { mutableStateOf(get()) }
-    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val body: @Composable ColumnScope.() -> Unit = {
         Row {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(label(v), style = MaterialTheme.typography.bodyMedium, color = Sub)
         }
-        Slider(v, { v = it }, valueRange = range, onValueChangeFinished = { set(v) })
+        Slider(v, { v = it }, Modifier.semantics { contentDescription = title }, valueRange = range, onValueChangeFinished = { set(v) })
+    }
+    if (isGlass) GlassGroupContent(content = body) else Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), content = body)
+}
+
+/** How the app looks: the style, and what only the glass lets you choose. */
+@Composable
+private fun AppearanceSettings() {
+    val nav = LocalNav.current
+    fun pick(glass: Boolean) {
+        // Classic shows this page beside the list on a tablet, without a page of its own to stay on.
+        if (glass && nav.stack.last() == Route.Settings) nav.go(Route.SettingsPage(SettingsSection.Appearance))
+        pickGlass(glass)
+    }
+    val styles = listOf(Triple(true, "Liquid Glass", "Clear glass that bends what's under it, light or dark"), Triple(false, "Classic", "The aurora sky, always dark"))
+    Group("Style") {
+        for ((glass, name, about) in styles) {
+            if (isGlass) GlassChoiceRow(name, glass, { pick(glass) }, subtitle = about)
+            else Row2(name, about, { pick(glass) }.takeIf { !glass || glassSupported }) { RadioButton(!glass, { pick(glass) }, enabled = !glass || glassSupported) }
+        }
+    }
+    if (!glassSupported) Note("Liquid Glass needs Android 13 or later.")
+    AppIconPicker()
+    if (!isGlass) return
+
+    val style = GlassTheme.style
+    GlassGroup(title = "Light or dark", footer = "Automatic follows the system.") {
+        GlassGroupContent { GlassSegments(listOf("Automatic", "Light", "Dark"), style.appearance.ordinal, { style.appearance = Appearance.entries[it] }) }
+    }
+    GlassGroup(title = "Colour") {
+        GlassGroupContent {
+            FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(14.dp), Arrangement.spacedBy(12.dp)) {
+                for ((color, name) in accents) {
+                    val picked = style.accent == color
+                    Box(
+                        Modifier.size(44.dp).clip(CircleShape).background(color).selectable(picked, role = Role.RadioButton) { style.accent = color }.semantics { contentDescription = name },
+                        contentAlignment = Alignment.Center,
+                    ) { if (picked) Glyph(GlassIcons.Check, size = 20.dp, color = Color.Black) }
+                }
+            }
+        }
+    }
+    GlassGroup(title = "Glass", action = { if (style.tint != GlassStyle.DefaultTint) TextButton({ style.tint = GlassStyle.DefaultTint }) { Text("Reset") } }) {
+        GlassGroupContent {
+            GlassSlider(style.tint, { style.tint = it }, label = "Glass, from clear to tinted")
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.SpaceBetween) {
+                for (end in listOf("Clear", "Tinted")) Text(end, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        GlassSwitchRow("Haptics", style.haptics, { style.haptics = it }, subtitle = "Short vibrations as you tap, hold and drag")
     }
 }
+
+private val accents = listOf(
+    Aurora.Violet to "Violet", Aurora.Sky to "Sky", Aurora.Glow to "Teal",
+    Color(0xFFFFB340) to "Amber", Color(0xFFFF6B5E) to "Coral", Aurora.Dusk to "Pink",
+)
 
 @Composable
 private fun SettingsContent(section: SettingsSection) {
@@ -228,14 +324,16 @@ private fun SettingsContent(section: SettingsSection) {
             }
             fun line(server: String?, address: String?, inUse: Boolean = false) =
                 listOfNotNull(server ?: "Jellyfin", address?.let { addressKind(it).name }, "In use".takeIf { inUse }).joinToString(" · ")
-            Row2(p.userName ?: "", line(p.serverName, app.api.active, true))
-            others.forEach { a ->
-                Row2(a.userName ?: "", line(a.serverName, a.active ?: a.addresses.firstOrNull()?.url), { if (!busy) { if (Playback.active) switchTo = a else use(a) } }) {
-                    IconButton({ remove = a }, enabled = !busy) { Icon(Icons.Rounded.Delete, "Remove account") }
+            Group {
+                Row2(p.userName ?: "", line(p.serverName, app.api.active, true))
+                others.forEach { a ->
+                    Row2(a.userName ?: "", line(a.serverName, a.active ?: a.addresses.firstOrNull()?.url), { if (!busy) { if (Playback.active) switchTo = a else use(a) } }) {
+                        IconButton({ remove = a }, enabled = !busy) { Icon(Icons.Rounded.Delete, "Remove account") }
+                    }
                 }
+                Row2("Add account", "Another server, or another user on this one", { nav.go(Route.AddAccount) }, opens = true)
+                Row2("Approve a Quick Connect code", "Signs in another device as ${p.userName ?: "you"}", { quick = true })
             }
-            Row2("Add account", "Another server, or another user on this one", { nav.go(Route.AddAccount) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Faint) }
-            Row2("Approve a Quick Connect code", "Signs in another device as ${p.userName ?: "you"}", { quick = true })
             switchTo?.let { a ->
                 AlertDialog(
                     { switchTo = null },
@@ -262,10 +360,13 @@ private fun SettingsContent(section: SettingsSection) {
                 )
             }
             if (quick) QuickConnectDialog { quick = false }
-            Row2("Server addresses", "${p.addresses.size} ways to reach this server · automatic switching", { nav.go(Route.Addresses) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Faint) }
-            Row2("Your devices", "See what your other devices are playing and continue here", { nav.go(Route.Devices) }) { Icon(Icons.Rounded.ChevronRight, null, tint = Faint) }
-            Row2("Sign out", if (others.isEmpty()) "Downloads stay on this device" else "Continues with ${others[0].userName ?: "the next account"} on ${others[0].serverName ?: "Jellyfin"}", { confirmLogout = true })
+            Group {
+                Row2("Server addresses", "${p.addresses.size} ways to reach this server · automatic switching", { nav.go(Route.Addresses) }, opens = true)
+                Row2("Your devices", "See what your other devices are playing and continue here", { nav.go(Route.Devices) }, opens = true)
+                Row2("Sign out", if (others.isEmpty()) "Downloads stay on this device" else "Continues with ${others[0].userName ?: "the next account"} on ${others[0].serverName ?: "Jellyfin"}", { confirmLogout = true }, danger = true)
+            }
         }
+        SettingsSection.Appearance -> AppearanceSettings()
         SettingsSection.Home -> {
             var enabled by remember { mutableStateOf(p.homeSections) }
             fun save(l: List<HomeSection>) {
@@ -273,16 +374,18 @@ private fun SettingsContent(section: SettingsSection) {
                 p.homeSections = l
             }
             Note("Choose the rows on the home screen and their order. Home reloads with the new layout.")
-            (enabled + HomeSection.entries.filter { it !in enabled }).forEach { s ->
-                val i = enabled.indexOf(s)
-                Row2(s.label) {
-                    if (i > 0) IconButton({ save(enabled.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }) { Icon(Icons.Rounded.ArrowUpward, "Move up") }
-                    if (i >= 0 && i < enabled.lastIndex) IconButton({ save(enabled.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }) { Icon(Icons.Rounded.ArrowDownward, "Move down") }
-                    Switch(i >= 0, { on -> save(if (on) enabled + s else enabled - s) })
+            Group {
+                (enabled + HomeSection.entries.filter { it !in enabled }).forEach { s ->
+                    val i = enabled.indexOf(s)
+                    Row2(s.label) {
+                        if (i > 0) IconButton({ save(enabled.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }) { Icon(Icons.Rounded.ArrowUpward, "Move up") }
+                        if (i >= 0 && i < enabled.lastIndex) IconButton({ save(enabled.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }) { Icon(Icons.Rounded.ArrowDownward, "Move down") }
+                        Switch(i >= 0, { on -> save(if (on) enabled + s else enabled - s) })
+                    }
                 }
             }
         }
-        SettingsSection.Playback -> {
+        SettingsSection.Playback -> Group {
             Toggle("Autoplay next episode", "Starts the next episode when one ends", { p.autoplayNext }) { p.autoplayNext = it }
             Toggle("Suggest a movie when one ends", "Shown in the last seconds; never plays on its own", { p.suggestRelated }) { p.suggestRelated = it }
             Toggle("Skip intros automatically", "Also recaps, when the server has detected them", { p.autoSkipIntro }) { p.autoSkipIntro = it }
@@ -291,54 +394,63 @@ private fun SettingsContent(section: SettingsSection) {
             Toggle("Fill the screen by default", "Crops the edges instead of black bars", { p.zoomFill }) { p.zoomFill = it }
         }
         SettingsSection.Languages -> {
-            Group("Languages")
-            LanguageList("Audio languages", p.serverAudioLang, { p.audioLangs }) { p.audioLangs = it }
-            LanguageList("Subtitle languages", p.serverSubLang, { p.subLangs }) { p.subLangs = it }
-            Choice("Show subtitles", subModes, { p.subMode }) { p.subMode = it }
+            Group("Languages") {
+                LanguageList("Audio languages", p.serverAudioLang, { p.audioLangs }) { p.audioLangs = it }
+                LanguageList("Subtitle languages", p.serverSubLang, { p.subLangs }) { p.subLangs = it }
+                Choice("Show subtitles", subModes, { p.subMode }) { p.subMode = it }
+            }
             Note("Automatic shows your subtitle languages when the audio isn't in one of them, or follows the server when none are set.")
             Note("The first language a video has is used. Changing tracks in a show or movie is remembered for it and wins over these.")
-            Group("Subtitle style")
-            SliderRow("Size", .5f..2f, { "${(it * 100).toInt()} %" }, { p.subSize }) { p.subSize = it }
-            Choice("Colour", colors, { p.subColor }) { p.subColor = it }
-            Toggle("Background box", "A dark box behind the text", { p.subBackground }) { p.subBackground = it }
-            SliderRow("Position from bottom", 0f..0.3f, { "${(it * 100).toInt()} %" }, { p.subBottom }) { p.subBottom = it }
-        }
-        SettingsSection.Quality -> {
-            Choice("On Wi-Fi", streamPresets, { Quality.of(p.qualityWifi) }) { p.qualityWifi = it.name }
-            Choice("On mobile data", streamPresets, { Quality.of(p.qualityMobile) }) { p.qualityMobile = it.name }
-            HorizontalDivider(Modifier.padding(top = 16.dp), color = Color.White.copy(alpha = .08f))
-            Row2("Advanced", "Conversion and data saving", { advanced = !advanced }) { Icon(if (advanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (advanced) "Collapse" else "Expand", tint = Faint) }
-            if (advanced) {
-                Toggle("Smart original", "Play the original file when it's already smaller than the preset", { p.smartOriginal }) { p.smartOriginal = it }
-                Toggle("Stereo downmix", "Converted streams use 2 channels; saves data on phones", { p.downmix }) { p.downmix = it }
-                Toggle("Smaller images on mobile data", "Loads lower resolution posters", { p.smallImagesOnMobile }) { p.smallImagesOnMobile = it }
-                Toggle("Convert AV1 on the server", "For phones that stutter on AV1", { p.preferTranscodeAv1 }) { p.preferTranscodeAv1 = it }
-                Note("This server converts video with the CPU in H.264. Turning on hardware acceleration and HEVC encoding in the Jellyfin dashboard makes converted streams and downloads about half the size.")
+            Group("Subtitle style") {
+                SliderRow("Size", .5f..2f, { "${(it * 100).toInt()} %" }, { p.subSize }) { p.subSize = it }
+                Choice("Colour", colors, { p.subColor }) { p.subColor = it }
+                Toggle("Background box", "A dark box behind the text", { p.subBackground }) { p.subBackground = it }
+                SliderRow("Position from bottom", 0f..0.3f, { "${(it * 100).toInt()} %" }, { p.subBottom }) { p.subBottom = it }
             }
         }
-        SettingsSection.Downloads -> {
-            Choice("Download quality", downloadPresets, { Quality.of(p.downloadQuality, Quality.Medium) }) { p.downloadQuality = it.name }
-            Toggle("Keep all audio languages", "Downloads the original file when the phone can play it", { p.keepBothAudio }) { p.keepBothAudio = it }
-            Toggle("Wi-Fi only", "Pauses downloads on mobile data", { p.wifiOnlyDownloads }) { app.downloads.setWifiOnly(it) }
-            Choice("Storage limit", listOf(0 to "Unlimited", 10 to "10 GB", 25 to "25 GB", 50 to "50 GB", 100 to "100 GB"), { p.storageLimitGb }) { p.storageLimitGb = it }
-            if (app.getExternalFilesDirs(null).size > 1) Toggle(
-                "Save to SD card", "Applies after restarting the app; existing downloads stay where they are", { p.storageSd },
-            ) { p.storageSd = it }
-            Choice("Delete watched downloads", listOf(-1 to "Never", 0 to "Right away", 1 to "After a day", 7 to "After a week"), { p.autoDeleteDays }) { p.autoDeleteDays = it }
-            Choice("Episodes to keep ahead", listOf(1 to "1", 2 to "2", 3 to "3", 5 to "5", 10 to "10"), { p.smartEpisodes }) { p.smartEpisodes = it }
-            Group("Storage")
-            Row2("Storage used", "${formatBytes(app.downloads.bytesUsed())} of downloads · ${formatBytes(app.downloads.freeBytes())} free")
-            Row2("Delete all downloads", "Removes every downloaded video from this device", { confirmDeleteAll = true })
-            Choice("Image cache", listOf(128 to "128 MB", 256 to "256 MB", 512 to "512 MB", 1024 to "1 GB"), { p.imageCacheMb }) { p.imageCacheMb = it }
-            Row2("Clear image cache", if (cacheCleared) "Cleared" else "Posters and backdrops load again when needed", {
-                scope.launch(Dispatchers.IO) {
-                    SingletonImageLoader.get(app).diskCache?.clear()
-                    SingletonImageLoader.get(app).memoryCache?.clear()
-                    cacheCleared = true
+        SettingsSection.Quality -> {
+            Group {
+                Choice("On Wi-Fi", streamPresets, { Quality.of(p.qualityWifi) }) { p.qualityWifi = it.name }
+                Choice("On mobile data", streamPresets, { Quality.of(p.qualityMobile) }) { p.qualityMobile = it.name }
+            }
+            if (!isGlass) HorizontalDivider(Modifier.padding(top = 16.dp), color = Ink.copy(alpha = .08f))
+            Group {
+                Row2("Advanced", "Conversion and data saving", { advanced = !advanced }) { Icon(if (advanced) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, if (advanced) "Collapse" else "Expand", tint = Faint) }
+                if (advanced) {
+                    Toggle("Smart original", "Play the original file when it's already smaller than the preset", { p.smartOriginal }) { p.smartOriginal = it }
+                    Toggle("Stereo downmix", "Converted streams use 2 channels; saves data on phones", { p.downmix }) { p.downmix = it }
+                    Toggle("Smaller images on mobile data", "Loads lower resolution posters", { p.smallImagesOnMobile }) { p.smallImagesOnMobile = it }
+                    Toggle("Convert AV1 on the server", "For phones that stutter on AV1", { p.preferTranscodeAv1 }) { p.preferTranscodeAv1 = it }
                 }
-            })
+            }
+            if (advanced) Note("This server converts video with the CPU in H.264. Turning on hardware acceleration and HEVC encoding in the Jellyfin dashboard makes converted streams and downloads about half the size.")
         }
-        SettingsSection.About -> Row2("Novafin ${BuildConfig.VERSION_NAME}", "Jellyfin ${p.serverVersion ?: "?"}")
+        SettingsSection.Downloads -> {
+            Group {
+                Choice("Download quality", downloadPresets, { Quality.of(p.downloadQuality, Quality.Medium) }) { p.downloadQuality = it.name }
+                Toggle("Keep all audio languages", "Downloads the original file when the phone can play it", { p.keepBothAudio }) { p.keepBothAudio = it }
+                Toggle("Wi-Fi only", "Pauses downloads on mobile data", { p.wifiOnlyDownloads }) { app.downloads.setWifiOnly(it) }
+                Choice("Storage limit", listOf(0 to "Unlimited", 10 to "10 GB", 25 to "25 GB", 50 to "50 GB", 100 to "100 GB"), { p.storageLimitGb }) { p.storageLimitGb = it }
+                if (app.getExternalFilesDirs(null).size > 1) Toggle(
+                    "Save to SD card", "Applies after restarting the app; existing downloads stay where they are", { p.storageSd },
+                ) { p.storageSd = it }
+                Choice("Delete watched downloads", listOf(-1 to "Never", 0 to "Right away", 1 to "After a day", 7 to "After a week"), { p.autoDeleteDays }) { p.autoDeleteDays = it }
+                Choice("Episodes to keep ahead", listOf(1 to "1", 2 to "2", 3 to "3", 5 to "5", 10 to "10"), { p.smartEpisodes }) { p.smartEpisodes = it }
+            }
+            Group("Storage") {
+                Row2("Storage used", "${formatBytes(app.downloads.bytesUsed())} of downloads · ${formatBytes(app.downloads.freeBytes())} free")
+                Row2("Delete all downloads", "Removes every downloaded video from this device", { confirmDeleteAll = true }, danger = true)
+                Choice("Image cache", listOf(128 to "128 MB", 256 to "256 MB", 512 to "512 MB", 1024 to "1 GB"), { p.imageCacheMb }) { p.imageCacheMb = it }
+                Row2("Clear image cache", if (cacheCleared) "Cleared" else "Posters and backdrops load again when needed", {
+                    scope.launch(Dispatchers.IO) {
+                        SingletonImageLoader.get(app).diskCache?.clear()
+                        SingletonImageLoader.get(app).memoryCache?.clear()
+                        cacheCleared = true
+                    }
+                })
+            }
+        }
+        SettingsSection.About -> Group { Row2("Novafin ${BuildConfig.VERSION_NAME}", "Jellyfin ${p.serverVersion ?: "?"}") }
     }
 
     if (confirmLogout) AlertDialog(
@@ -418,7 +530,7 @@ private fun AccountCard() {
     val p = app.prefs
     val active = app.api.active
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(Raised).padding(16.dp),
+        if (isGlass) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(16.dp)).background(Raised).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(56.dp).clip(CircleShape).background(Violet), contentAlignment = Alignment.Center) {
@@ -452,6 +564,22 @@ private fun CategoryRow(s: SettingsSection, selected: Boolean, onClick: () -> Un
 @Composable
 fun SettingsScreen() {
     val nav = LocalNav.current
+    if (isGlass) {
+        val beside = LocalPane.current != null
+        return GlassPage("Settings") {
+            item { GlassGroup { GlassGroupContent { AccountCard() } } }
+            item {
+                GlassGroup {
+                    for (s in SettingsSection.entries) GlassGroupRow(
+                        s.title, subtitle = summary(s), icon = GlassIcons.forMaterial(s.icon.name.substringAfterLast('.')) ?: s.icon, chevron = true,
+                        selected = if (beside) Route.SettingsPage(s) in nav.stack else null,
+                        // Beside the list, another category replaces the open one.
+                        onClick = { while (nav.stack.last() != Route.Settings) nav.back(); nav.go(Route.SettingsPage(s)) },
+                    )
+                }
+            }
+        }
+    }
     if (widthClass() == Width.Expanded) {
         var selected by remember { mutableStateOf(SettingsSection.Account) }
         Row(Modifier.fillMaxSize()) {
@@ -461,19 +589,13 @@ fun SettingsScreen() {
                 items(SettingsSection.entries) { s -> CategoryRow(s, s == selected) { selected = s } }
             }
             // Keyed so each page starts with fresh dialog and toggle state.
-            key(selected) { SettingsPageBody(selected) }
+            key(selected) { SettingsPageScreen(selected) }
         }
     } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item { PageTop("Settings") }
         item { Column(Modifier.widthIn(max = 720.dp)) { AccountCard() } }
         items(SettingsSection.entries) { s -> Column(Modifier.widthIn(max = 720.dp)) { CategoryRow(s, false) { nav.go(Route.SettingsPage(s)) } } }
     }
-}
-
-@Composable
-private fun SettingsPageBody(section: SettingsSection) = LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-    item { PageTop(section.title) }
-    item { Column(Modifier.widthIn(max = 720.dp)) { SettingsContent(section) } }
 }
 
 /** The server's addresses: live status, order, pinning and which one a Chromecast can use. */
@@ -495,58 +617,88 @@ fun AddressesScreen() {
         scope.launch { app.api.pickBest() }
     }
 
+    val lanAllowed by app.lanAllowed.collectAsStateWithLifecycle()
+    // The app can have found the server at a new address (see App.findLan).
+    LaunchedEffect(active) { list = p.addresses }
     LaunchedEffect(Unit) {
         app.api.pickBest()
         suggestion = withContext(Dispatchers.IO) { runCatching { Api.publicInfo(active ?: "").localAddress?.let(::normalizeAddress) }.getOrNull() }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { PageTop("Server addresses") }
-        item {
-            Text("${app.prefs.serverName ?: "Jellyfin"} · ${list.size} ${if (list.size == 1) "address" else "addresses"}", Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Novafin checks every address and uses the best one that answers, earlier ones first when they're nearly as fast. It re-checks when the network changes, when a request fails and every few minutes.",
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        item {
-            Row2("Automatic", if (pinned == null) "Using the best address" else "Pinned to one address", { pinned = null; p.pinned = null; scope.launch { app.api.pickBest() } }) {
-                RadioButton(pinned == null, { pinned = null; p.pinned = null; scope.launch { app.api.pickBest() } })
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = .08f))
-        }
-        itemsIndexed(list, key = { _, a -> a.url }) { i, a ->
-            val ms = latency[a.url]
-            val known = a.url in latency
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(when { !known -> Faint; ms == null -> Dusk; else -> Color(0xFF7EE0A1) }))
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(a.label + if (a.url == active) " · in use" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = if (a.url == active) Glow else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            addressKind(a.url).name, Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Raised2).padding(horizontal = 6.dp, vertical = 2.dp),
-                            style = MaterialTheme.typography.labelSmall, color = Sub,
-                        )
+    fun pin(url: String?) {
+        pinned = url
+        p.pinned = url
+        scope.launch { app.api.pickBest() }
+    }
+    fun move(i: Int, by: Int) = save(list.toMutableList().also { it.add(i + by, it.removeAt(i)) })
+    fun status(a: Address): String {
+        val ms = latency[a.url]
+        return when { a.url !in latency -> "Checking…"; ms == null -> "Not reachable"; else -> "$ms ms" } + if (a.tv) " · reachable from TV" else ""
+    }
+    val about = "Novafin checks every address and uses the best one that answers, earlier ones first when they're nearly as fast. It re-checks when the network changes, when a request fails and every few minutes, and finds the server again if its local address changes."
+
+    Page("Server addresses") {
+        if (!lanAllowed) item { Box(Modifier.margins().padding(vertical = 8.dp)) { LanNotice() } }
+        if (isGlass) {
+            item { GlassGroup(footer = about) { GlassSwitchRow("Automatic", pinned == null, { pin(if (it) null else active ?: list.firstOrNull()?.url) }, subtitle = if (pinned == null) "Using the best address" else "Pinned to one address") } }
+            item {
+                GlassGroup(title = app.prefs.serverName ?: "Jellyfin") {
+                    list.forEachIndexed { i, a ->
+                        GlassGroupRow(
+                            a.label, subtitle = "${a.url}\n${listOfNotNull("In use".takeIf { a.url == active }, "Pinned".takeIf { a.url == pinned }, status(a)).joinToString(" · ")}",
+                            titleColor = if (a.url == active) Glow else Color.Unspecified,
+                        ) {
+                            GlassMenuButton(label = "Options for ${a.label}") {
+                                GlassMenuItem("Pinned", checked = a.url == pinned) { pin(a.url.takeIf { it != pinned }) }
+                                GlassMenuItem("Reachable from TV", checked = a.tv) { save(list.toMutableList().also { it[i] = a.copy(tv = !a.tv) }) }
+                                if (i > 0) GlassMenuItem("Move up", icon = GlassIcons.Up) { move(i, -1) }
+                                if (i < list.lastIndex) GlassMenuItem("Move down", icon = GlassIcons.Down) { move(i, 1) }
+                                if (list.size > 1) GlassMenuItem("Remove", icon = GlassIcons.Trash, danger = true) { save(list - a) }
+                            }
+                        }
                     }
-                    Text(a.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        when { !known -> "Checking…"; ms == null -> "Not reachable"; else -> "$ms ms" } + if (a.tv) " · reachable from TV" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
                 }
-                IconButton({ save(list.toMutableList().also { it[i] = a.copy(tv = !a.tv) }) }) { Icon(Icons.Rounded.Cast, "Reachable from TV", tint = if (a.tv) Violet else Faint) }
-                IconButton({
-                    pinned = if (pinned == a.url) null else a.url
-                    p.pinned = pinned
-                    scope.launch { app.api.pickBest() }
-                }) { Icon(if (pinned == a.url) Icons.Rounded.PushPin else Icons.Outlined.PushPin, "Pin", tint = if (pinned == a.url) Glow else Faint) }
-                if (i > 0) IconButton({ save(list.toMutableList().also { it.add(i - 1, it.removeAt(i)) }) }) { Icon(Icons.Rounded.ArrowUpward, "Move up") }
-                if (i < list.lastIndex) IconButton({ save(list.toMutableList().also { it.add(i + 1, it.removeAt(i)) }) }) { Icon(Icons.Rounded.ArrowDownward, "Move down") }
-                if (list.size > 1) IconButton({ save(list - a) }) { Icon(Icons.Rounded.Delete, "Remove") }
+            }
+        } else {
+            item {
+                Text("${app.prefs.serverName ?: "Jellyfin"} · ${list.size} ${if (list.size == 1) "address" else "addresses"}", Modifier.padding(start = 16.dp, top = 8.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    about,
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            item {
+                Row2("Automatic", if (pinned == null) "Using the best address" else "Pinned to one address", { pin(null) }) {
+                    RadioButton(pinned == null, { pin(null) })
+                }
+                HorizontalDivider(color = Ink.copy(alpha = .08f))
+            }
+            itemsIndexed(list, key = { _, a -> a.url }) { i, a ->
+                val ms = latency[a.url]
+                val known = a.url in latency
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(when { !known -> Faint; ms == null -> Dusk; else -> Color(0xFF7EE0A1) }))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(a.label + if (a.url == active) " · in use" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, color = if (a.url == active) Glow else Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                addressKind(a.url).name, Modifier.padding(start = 8.dp).clip(RoundedCornerShape(6.dp)).background(Raised2).padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelSmall, color = Sub,
+                            )
+                        }
+                        Text(a.url, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(status(a), style = MaterialTheme.typography.bodySmall)
+                    }
+                    IconButton({ save(list.toMutableList().also { it[i] = a.copy(tv = !a.tv) }) }) { Icon(Icons.Rounded.Cast, "Reachable from TV", tint = if (a.tv) Violet else Faint) }
+                    IconButton({ pin(a.url.takeIf { it != pinned }) }) { Icon(if (pinned == a.url) Icons.Rounded.PushPin else Icons.Outlined.PushPin, "Pin", tint = if (pinned == a.url) Glow else Faint) }
+                    if (i > 0) IconButton({ move(i, -1) }) { Icon(Icons.Rounded.ArrowUpward, "Move up") }
+                    if (i < list.lastIndex) IconButton({ move(i, 1) }) { Icon(Icons.Rounded.ArrowDownward, "Move down") }
+                    if (list.size > 1) IconButton({ save(list - a) }) { Icon(Icons.Rounded.Delete, "Remove") }
+                }
             }
         }
         item {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.margins().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 suggestion?.takeIf { s -> list.none { it.url == s } }?.let { s ->
                     TextButton({ save(insertByKind(list, Address(s, addressKind(s).name))) }) { Text("Add the server's local address $s") }
                 }

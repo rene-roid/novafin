@@ -1,5 +1,11 @@
 package xyz.yuuki.novafin.ui
 
+import androidx.compose.foundation.layout.ColumnScope
+import xyz.yuuki.glass.page.GlassGroup
+import xyz.yuuki.glass.page.GlassGroupContent
+import xyz.yuuki.glass.page.GlassGroupFooter
+import xyz.yuuki.glass.page.GlassGroupTitle
+import xyz.yuuki.novafin.ui.glass.isGlass
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,26 +55,23 @@ fun DevicesScreen() {
         try { api.sessionCommand(s.id, c); load.refresh() } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; failed = "Couldn't reach ${s.deviceName}" }
     }
 
-    PullToRefreshBox(load.loading && load.data != null, load.refresh, Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-            item { PageTop("Your devices") }
-            val list = load.data
-            when {
-                list == null && load.error != null -> item { ErrorState(load.error, load.refresh) }
-                list == null -> item { LoadingRows() }
-                else -> {
-                    failed?.let { m -> item { Text(m, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) } }
-                    if (list.isEmpty()) item { Empty(if (admin) "No other sessions are active." else "No other devices of yours are active right now.") }
-                    val (mine, others) = if (admin) list.partition { it.userName == me } else list to emptyList()
-                    fun group(title: String?, l: List<Session>) {
-                        if (l.isEmpty()) return
-                        if (title != null) item { Text(title, Modifier.widthIn(max = 720.dp).padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet) }
-                        items(l, key = { it.id }) { s -> SessionRow(s, admin && title == "Other people", { play(s.nowPlaying!!, s.positionMs, null, null) }, { command(s, it) }) }
-                    }
-                    group(if (admin) "Your devices" else null, mine)
-                    group("Other people", others)
-                    if (!admin) item { Text("Jellyfin only shows your own devices.", Modifier.widthIn(max = 720.dp).padding(16.dp), style = MaterialTheme.typography.bodySmall, color = Faint) }
+    Page("Your devices", refreshing = load.loading && load.data != null, onRefresh = load.refresh) {
+        val list = load.data
+        when {
+            list == null && load.error != null -> item { ErrorState(load.error, load.refresh) }
+            list == null -> item { LoadingRows() }
+            else -> {
+                failed?.let { m -> item { Text(m, Modifier.margins().padding(vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) } }
+                if (list.isEmpty()) item { Empty(if (admin) "No other sessions are active." else "No other devices of yours are active right now.") }
+                val (mine, others) = if (admin) list.partition { it.userName == me } else list to emptyList()
+                fun group(title: String?, l: List<Session>) {
+                    if (l.isEmpty()) return
+                    if (title != null) item { if (isGlass) GlassGroupTitle(title) else Text(title, Modifier.widthIn(max = 720.dp).padding(start = 16.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet) }
+                    items(l, key = { it.id }) { s -> SessionRow(s, admin && title == "Other people", { play(s.nowPlaying!!, s.positionMs, null, null) }, { command(s, it) }) }
                 }
+                group(if (admin) "Your devices" else null, mine)
+                group("Other people", others)
+                if (!admin) item { if (isGlass) GlassGroupFooter("Jellyfin only shows your own devices.") else Text("Jellyfin only shows your own devices.", Modifier.widthIn(max = 720.dp).padding(16.dp), style = MaterialTheme.typography.bodySmall, color = Faint) }
             }
         }
     }
@@ -82,7 +85,7 @@ private fun ago(t: Instant?): String {
 @Composable
 private fun SessionRow(s: Session, showUser: Boolean, onContinue: () -> Unit, onCommand: (String) -> Unit) {
     val item = s.nowPlaying
-    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val body: @Composable ColumnScope.() -> Unit = {
         Text(s.deviceName, style = MaterialTheme.typography.bodyLarge)
         Text(listOfNotNull(s.client, if (showUser) s.userName else null, ago(s.lastActivity).ifEmpty { null }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = Sub)
         if (item != null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -105,6 +108,10 @@ private fun SessionRow(s: Session, showUser: Boolean, onContinue: () -> Unit, on
                 IconButton({ onCommand("Stop") }) { Icon(Icons.Rounded.Stop, "Stop on ${s.deviceName}") }
             }
         }
-        HorizontalDivider(Modifier.padding(top = 8.dp), color = Color.White.copy(alpha = .08f))
+    }
+    if (isGlass) GlassGroup { GlassGroupContent(content = body) }
+    else Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        body()
+        HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .08f))
     }
 }

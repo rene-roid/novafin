@@ -1,5 +1,9 @@
 package xyz.yuuki.novafin.ui
 
+import xyz.yuuki.glass.material.behindControls
+import xyz.yuuki.glass.material.glass
+import xyz.yuuki.glass.page.GlassCard
+import xyz.yuuki.novafin.ui.glass.isGlass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +16,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -28,9 +31,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.TextButton
+import xyz.yuuki.novafin.ui.glass.Icon
+import xyz.yuuki.novafin.ui.glass.IconButton
+import xyz.yuuki.novafin.ui.glass.TextButton
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.media3.cast.MediaRouteButton
 import coil3.compose.AsyncImage
@@ -61,19 +65,25 @@ data class HomeData(val resume: List<Item>, val nextUp: List<Item>, val views: L
 /** Page title with the cast button, and on phones the account button that opens settings. */
 @Composable
 fun Header(title: String, modifier: Modifier = Modifier, inGrid: Boolean = false) {
-    val nav = LocalNav.current
     // Grids already pad their content by 16 dp.
     Row(modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = if (inGrid) 0.dp else 16.dp, end = if (inGrid) 0.dp else 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
-        MediaRouteButton(Modifier.size(48.dp))
-        if (!isTablet()) Box(
-            Modifier.padding(start = 4.dp).size(36.dp).clip(CircleShape).background(Violet).clickable(onClickLabel = "Open settings") { nav.go(Route.Settings) }.semantics { contentDescription = "Settings" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(App.it.prefs.userName?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
-            // Users without a Jellyfin picture 404 here, leaving the initial visible.
-            AsyncImage(App.it.api.userImageUrl(108), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
+        HeaderActions()
+    }
+}
+
+/** The cast button and, on phones, the account button: a [Header]'s end, or the actions of a tab's glass page. */
+@Composable
+fun HeaderActions() = Row(verticalAlignment = Alignment.CenterVertically) {
+    val nav = LocalNav.current
+    if (isGlass) Box(Modifier.size(44.dp).glass(behindControls(), CircleShape), Alignment.Center) { MediaRouteButton(Modifier.size(44.dp)) } else MediaRouteButton(Modifier.size(48.dp))
+    if (!isTablet()) Box(
+        Modifier.padding(start = if (isGlass) 8.dp else 4.dp).size(if (isGlass) 44.dp else 36.dp).clip(CircleShape).background(Violet).clickable(onClickLabel = "Open settings") { nav.go(Route.Settings) }.semantics { contentDescription = "Settings" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(App.it.prefs.userName?.take(1)?.uppercase() ?: "?", style = MaterialTheme.typography.titleMedium)
+        // Users without a Jellyfin picture 404 here, leaving the initial visible.
+        AsyncImage(App.it.api.userImageUrl(108), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 
@@ -110,32 +120,30 @@ fun HomeScreen() {
     val tablet = isTablet()
     val play = rememberPlay()
 
-    PullToRefreshBox(load.loading && load.data != null, load.refresh, Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 24.dp)) {
-            val d = load.data
-            val hero = d?.resume?.firstOrNull() ?: d?.nextUp?.firstOrNull()
-            if (tablet && hero != null) item { Hero(hero) { play(hero, null, null, null) } }
-            else item { Header("Home") }
-            other.data?.takeIf { it.id !in dismissedSessions }?.let { s -> item(key = "other-device") { OtherDevice(s, { play(s.nowPlaying!!, s.positionMs, null, null) }) { dismissedSessions.add(s.id) } } }
-            when {
-                d != null -> {
-                    for (section in sections) when (section) {
-                        HomeSection.Resume -> item(key = "resume") { ItemRow("Continue watching", d.resume, thumbs = true) }
-                        HomeSection.NextUp -> item(key = "nextup") { ItemRow("Next up", d.nextUp, thumbs = true) }
-                        HomeSection.Latest -> for ((view, items) in d.latest) item(key = "latest-${view.id}") { ItemRow("Latest in ${view.name}", items) }
-                        HomeSection.TopUnwatched -> item(key = "top") { ItemRow("Top rated, not watched yet", d.top) }
-                        HomeSection.Libraries -> item(key = "libraries") { Libraries(d.views) }
-                        HomeSection.Recommended -> for (rec in d.recs) item(key = "rec-${rec.type}-${rec.baseline}") { ItemRow(rec.title, rec.items) }
-                    }
+    val d = load.data
+    val hero = if (tablet) d?.resume?.firstOrNull() ?: d?.nextUp?.firstOrNull() else null
+    val showHero = @Composable { hero?.let { Hero(it) { play(it, null, null, null) } } ?: Header("Home") }
+    Page("Home", list, load.loading && load.data != null, load.refresh, { HeaderActions() }, showHero, bleed = hero != null) {
+        if (isGlass && hero != null) item { showHero() }
+        other.data?.takeIf { it.id !in dismissedSessions }?.let { s -> item(key = "other-device") { OtherDevice(s, { play(s.nowPlaying!!, s.positionMs, null, null) }) { dismissedSessions.add(s.id) } } }
+        when {
+            d != null -> {
+                for (section in sections) when (section) {
+                    HomeSection.Resume -> item(key = "resume") { ItemRow("Continue watching", d.resume, thumbs = true) }
+                    HomeSection.NextUp -> item(key = "nextup") { ItemRow("Next up", d.nextUp, thumbs = true) }
+                    HomeSection.Latest -> for ((view, items) in d.latest) item(key = "latest-${view.id}") { ItemRow("Latest in ${view.name}", items) }
+                    HomeSection.TopUnwatched -> item(key = "top") { ItemRow("Top rated, not watched yet", d.top) }
+                    HomeSection.Libraries -> item(key = "libraries") { Libraries(d.views) }
+                    HomeSection.Recommended -> for (rec in d.recs) item(key = "rec-${rec.type}-${rec.baseline}") { ItemRow(rec.title, rec.items) }
                 }
-                load.error != null -> item {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        ErrorState(load.error, load.refresh)
-                        AuroraButton({ nav.tab(Route.Downloads) }) { Text("Watch downloads") }
-                    }
-                }
-                else -> item { LoadingRows() }
             }
+            load.error != null -> item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    ErrorState(load.error, load.refresh)
+                    AuroraButton({ nav.tab(Route.Downloads) }) { Text("Watch downloads") }
+                }
+            }
+            else -> item { LoadingRows() }
         }
     }
 }
@@ -149,7 +157,7 @@ private fun OtherDevice(session: Session, onContinue: () -> Unit, onClose: () ->
     val item = session.nowPlaying ?: return
     val title = if (item.isEpisode) listOfNotNull(item.seriesName, item.episodeLabel, item.name).joinToString(" · ") else item.name
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.margins().padding(vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(if (isGlass) 26.dp else 12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -165,16 +173,21 @@ private fun OtherDevice(session: Session, onContinue: () -> Unit, onClose: () ->
 @Composable
 private fun Hero(item: Item, onPlay: () -> Unit) {
     val nav = LocalNav.current
-    Box(Modifier.fillMaxWidth().heightIn(min = 380.dp).height(460.dp).clickable { nav.open(item) }) {
+    // On a phone on its side the whole of it still fits.
+    val height = if (isGlass) minOf(460.dp, LocalConfiguration.current.screenHeightDp.dp * .75f) else 460.dp
+    val quiet = if (isGlass) Ink else Sub
+    Box(Modifier.fillMaxWidth().height(height).clickable { nav.open(item) }) {
         Picture(item.backdrop ?: item.thumb, 1600.dp, Modifier.fillMaxSize().scrim())
-        TopScrim()
-        Header("", Modifier.align(Alignment.TopStart))
-        Column(Modifier.align(Alignment.BottomStart).padding(32.dp).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!isGlass) {
+            TopScrim()
+            Header("", Modifier.align(Alignment.TopStart))
+        }
+        Column(Modifier.align(Alignment.BottomStart).then(if (isGlass) Modifier.margins().padding(vertical = 20.dp) else Modifier.padding(32.dp)).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val logo = item.logo
             if (logo != null) AsyncImage(imageModel(logo, 360.dp), item.seriesName ?: item.name, Modifier.height(96.dp).widthIn(max = 360.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
             else Text(item.seriesName ?: item.name, style = MaterialTheme.typography.displaySmall)
-            Text(listOfNotNull(item.episodeLabel, item.name.takeIf { item.isEpisode }).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Sub)
-            item.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Sub, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+            Text(listOfNotNull(item.episodeLabel, item.name.takeIf { item.isEpisode }).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = quiet)
+            item.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = quiet, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             AuroraButton(onPlay) {
                 Icon(Icons.Rounded.PlayArrow, null)
                 Spacer(Modifier.width(6.dp))
@@ -189,12 +202,14 @@ private fun Hero(item: Item, onPlay: () -> Unit) {
 private fun Libraries(views: List<Item>) {
     val nav = LocalNav.current
     Section("Libraries") {
-        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyRow(contentPadding = marginValues(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(views, key = { it.id }) { v ->
-                Column(Modifier.width(220.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                val open = {
                     LibraryState.selected = v.id
                     nav.tab(Route.Library)
-                }) {
+                }
+                if (isGlass) GlassCard(v.name, open, width = 220.dp, aspectRatio = 16f / 9) { Picture(v.poster, 220.dp, Modifier.fillMaxSize()) }
+                else Column(Modifier.width(220.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = open)) {
                     Picture(v.poster, 220.dp, Modifier.fillMaxWidth().height(124.dp).clip(RoundedCornerShape(8.dp)))
                     Text(v.name, Modifier.padding(top = 6.dp, start = 2.dp), style = MaterialTheme.typography.titleSmall)
                 }

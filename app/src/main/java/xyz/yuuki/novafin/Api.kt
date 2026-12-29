@@ -215,7 +215,7 @@ class Api(private val prefs: Prefs, private val scope: CoroutineScope, private v
     }
 
     /** Round trip to [base] in ms, only if it is our server. */
-    private fun ping(base: String): Long? = try {
+    fun ping(base: String): Long? = try {
         val t0 = System.nanoTime()
         val info = publicInfo(base, pingHttp)
         if (info.id == prefs.serverId) (System.nanoTime() - t0) / 1_000_000 else null

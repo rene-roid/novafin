@@ -92,8 +92,17 @@ fun homeLayout(order: List<String>?, hidden: Set<String>): List<HomeSection> {
     return (known + (HomeSection.entries - known.toSet())).filter { it.name !in hidden }
 }
 
+const val STYLE_GLASS = "glass"
+const val STYLE_CLASSIC = "classic"
+
+/** Liquid Glass needs Android 13's shaders. Where it can be drawn it's the default; a picked style stays. */
+fun usesGlass(style: String?, sdk: Int): Boolean = sdk >= 33 && style != STYLE_CLASSIC
+
 class Prefs(ctx: Context) {
     private val p = ctx.getSharedPreferences("novafin", Context.MODE_PRIVATE)
+
+    /** [STYLE_GLASS] or [STYLE_CLASSIC]; null until one is picked. */
+    var style by str("style")
 
     // ---- session ----
     val deviceId: String = p.getString("deviceId", null) ?: UUID.randomUUID().toString().also { p.edit().putString("deviceId", it).apply() }

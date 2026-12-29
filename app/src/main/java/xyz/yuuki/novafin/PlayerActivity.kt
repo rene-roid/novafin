@@ -20,7 +20,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
@@ -35,6 +42,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import xyz.yuuki.novafin.ui.NovafinTheme
 import xyz.yuuki.novafin.ui.PlayerScreen
+import xyz.yuuki.novafin.ui.PlayerVideo
 
 /**
  * Fullscreen player in its own task, so the app can be browsed while the video sits in
@@ -45,6 +53,15 @@ class PlayerActivity : ComponentActivity() {
     private var controller: ListenableFuture<MediaController>? = null
     val inPip = mutableStateOf(false)
     private var wasInPip = false
+
+    /** Whether the video is cropped to fill the screen. */
+    var fill by mutableStateOf(App.it.prefs.zoomFill)
+        private set
+
+    fun zoomFill(on: Boolean) {
+        fill = on
+        App.it.prefs.zoomFill = on
+    }
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -98,12 +115,17 @@ class PlayerActivity : ComponentActivity() {
             playback.now.collect { if (it != null) had = true else if (had) finish() }
         }
         setContent {
-            NovafinTheme {
-                PlayerScreen(this, inPip.value, onClose = {
-                    // Leaving the remote keeps the TV playing; leaving local playback stops it.
-                    if (!playback.casting.value) playback.stop()
-                    finish()
-                })
+            Box(Modifier.fillMaxSize().background(Color.Black), propagateMinConstraints = true) {
+                // Under the theme, not in it: while a glass sheet is open the theme draws everything in it a second time for the
+                // glass to blur, and a SurfaceView can't be part of that.
+                PlayerVideo(fill)
+                NovafinTheme {
+                    PlayerScreen(this@PlayerActivity, inPip.value, onClose = {
+                        // Leaving the remote keeps the TV playing; leaving local playback stops it.
+                        if (!playback.casting.value) playback.stop()
+                        finish()
+                    })
+                }
             }
         }
     }

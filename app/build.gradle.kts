@@ -13,8 +13,8 @@ android {
         applicationId = "xyz.yuuki.novafin"
         minSdk = 28
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {
@@ -60,6 +60,8 @@ dependencies {
     implementation(libs.navigation3.ui)
     implementation(libs.coil.compose)
     implementation(libs.coil.okhttp)
+    implementation(libs.glass)
+    implementation(libs.glass.material3)
     testImplementation(libs.junit)
     // Android's org.json is a stub in local unit tests; the real one runs the parsers.
     testImplementation(libs.json)

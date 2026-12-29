@@ -27,6 +27,7 @@ downloads that sync back when you're online again, and audio and subtitle choice
 - ⬇️ **Downloads** — original files or transcoded HLS at a chosen preset, season downloads, keep-next-N episodes per show, storage limit, auto-delete watched, Wi-Fi only, SD card support
 - 🔄 **Offline Sync** — watch progress made offline is queued and merged back on reconnect; the newest device wins
 - 🌐 **Multiple Addresses** — LAN, Tailscale and public addresses for one server, raced in the background so the best one is always used, switching mid-stream without interruption
+- 📡 **Finds Your Server** — servers on the local network are listed at sign-in, and found again if their local address changes; Android 17 asks for the "Nearby devices" permission for this
 - 📺 **Chromecast** — hands playback to the TV from the current position, keeps reporting progress, and keeps playing with the phone off
 - 🖼 **Picture-in-Picture** — keep watching while browsing the app, or let audio continue in the background
 - ⏭ **Skip Intro & Autoplay** — skip intro and recap segments, autoplay the next episode
@@ -42,13 +43,16 @@ downloads that sync back when you're online again, and audio and subtitle choice
 - 🍿 **Watch Together** — SyncPlay groups through the server, with shared play, pause and seek
 - 📋 **Playlists & Favourites** — video playlists (add to the start or the end, reorder, play all), favourites across libraries, and sharing a title
 - ⚙️ **Settings** — grouped into categories with their current values, two panes on tablets
-- 🌌 **Aurora Theme** — dark theme with an animated, GPU-rendered aurora sky
+- 🫧 **Liquid Glass** — every screen and the player in iOS-style glass, light or dark, with your accent and glass tint (Android 13+, the default there)
+- 🌌 **Classic Style** — the dark theme with an animated, GPU-rendered aurora sky; pick either under Settings → Appearance, live
+- 🌘 **App Icons** — five to pick from under Settings → Appearance: Eclipse, Aurora, Screen, Pearl and Orbit
 
 ## Tech Stack
 
 | Layer | Choice |
 |---|---|
 | Language & UI | Kotlin, Jetpack Compose, Material 3 |
+| Liquid Glass | [liquid-glass-kit](https://github.com/rene-roid/liquid-glass-kit), over Backdrop |
 | Navigation | Navigation 3 |
 | Playback | Media3 ExoPlayer + HLS, `MediaSessionService` |
 | Casting | Media3 `CastPlayer` |
@@ -59,6 +63,15 @@ downloads that sync back when you're online again, and audio and subtitle choice
 ## Quick Start
 
 Needs **JDK 17+** and the Android SDK (compileSdk 37). Android 9 or newer on the device.
+
+The glass components come from liquid-glass-kit 0.1.0, which is read from your local Maven repository. Publish it
+there once, from a checkout of that project:
+
+```bash
+./gradlew publishToMavenLocal
+```
+
+Then, here:
 
 ```bash
 ./gradlew assembleDebug      # build the debug APK
@@ -92,12 +105,18 @@ app/src/main/java/xyz/yuuki/novafin/
 ├── Widget.kt           # Home screen widgets from a local snapshot
 ├── Downloads.kt        # Download service, offline index, reconnect sync
 ├── Prefs.kt            # Settings, saved accounts, track memory
-├── MainActivity.kt     # Shell: bottom bar / navigation rail
+├── RootActivity.kt     # Shell: bottom bar / navigation rail
 ├── PlayerActivity.kt   # Fullscreen player, PiP
 └── ui/                 # Compose screens, theme and the aurora sky
+    └── glass/          # Liquid Glass: which style is on, the app frame, and Material's controls drawn in glass
 ```
 
 See **[PLAN.md](PLAN.md)** for the full design: API surface, playback decision, quality presets,
 downloads, offline sync and casting, and **[IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md)** for the
 product plan: what Jellyfin 10.11 can and can't do (sessions, SyncPlay, widgets, ordering) and the
 backlog.
+
+## Credits
+
+The Liquid Glass style includes work by others (Backdrop, ai-usage-companion, Framework7 Icons, Inter). Their
+notices are in **[THIRD_PARTY.md](THIRD_PARTY.md)**.

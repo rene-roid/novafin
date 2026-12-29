@@ -20,11 +20,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import xyz.yuuki.novafin.ui.applyIcon
 import xyz.yuuki.novafin.ui.forgetUi
 import java.util.concurrent.TimeUnit
 
@@ -38,6 +42,8 @@ class App : Application(), SingletonImageLoader.Factory {
     lateinit var prefs: Prefs
     lateinit var api: Api
     val loggedIn = MutableStateFlow(false)
+    /** See [lanAllowed]. Checked on every resume: the permission dialog and Android's settings both end in one. */
+    val lanAllowed by lazy { MutableStateFlow(lanAllowed(this)) }
     val downloads by lazy { Downloads(this) }
     /** Created on first use, on the main thread (Media3 players are main-thread objects). */
     val playback by lazy { Playback(this) }
@@ -66,7 +72,10 @@ class App : Application(), SingletonImageLoader.Factory {
                 if (prefs.loggedIn) reconnectAndSync()
             }
 
-            override fun onLost(network: Network) = api.networkChanged(false)
+            override fun onLost(network: Network) {
+                lanSearchedAt = 0
+                api.networkChanged(false)
+            }
         })
 
         // Re-race on returning after 5+ minutes; the ticker below covers the time in between.
@@ -83,11 +92,20 @@ class App : Application(), SingletonImageLoader.Factory {
                 if (--started == 0) {
                     backgroundSince = System.currentTimeMillis()
                     HomeWidget.refresh(this@App)
+                    applyIcon(this@App)
                 }
             }
 
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
-            override fun onActivityResumed(a: Activity) {}
+            override fun onActivityResumed(a: Activity) {
+                val allowed = lanAllowed(this@App)
+                if (allowed && !lanAllowed.value && prefs.loggedIn) {
+                    lanSearchedAt = 0
+                    api.networkChanged(true)
+                    reconnectAndSync()
+                }
+                lanAllowed.value = allowed
+            }
             override fun onActivityPaused(a: Activity) {}
             override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
             override fun onActivityDestroyed(a: Activity) {}
@@ -97,7 +115,10 @@ class App : Application(), SingletonImageLoader.Factory {
         scope.launch {
             while (true) {
                 delay(5 * 60_000)
-                if (prefs.loggedIn && (started > 0 || Playback.active)) api.pickBest()
+                if (prefs.loggedIn && (started > 0 || Playback.active)) {
+                    api.pickBest()
+                    findLan()
+                }
             }
         }
     }
@@ -105,6 +126,39 @@ class App : Application(), SingletonImageLoader.Factory {
     fun reconnectAndSync() = scope.launch {
         api.reconnect()
         if (api.pickBest() != null) downloads.syncPending()
+        findLan()
+    }
+
+    private val lanSearch = Mutex()
+    @Volatile private var lanSearchedAt = 0L
+
+    /**
+     * When no saved local address answers, finds the server's current one and saves it: the one the server itself
+     * gives, or else by searching the network. It only searches where a saved local address belongs, so the token
+     * can't be drawn out on someone else's Wi-Fi by a machine claiming to be the server.
+     */
+    private suspend fun findLan() {
+        if (!lanSearch.tryLock()) return
+        try {
+            if (System.currentTimeMillis() - lanSearchedAt < 60_000 || prefs.pinned != null || !lanAllowed(this)) return
+            val ips = lanIps(this).ifEmpty { return }
+            val id = prefs.serverId ?: return
+            val url = withContext(Dispatchers.IO) {
+                val saved = prefs.addresses.map { it.url }.filter { addressKind(it) == AddressKind.LAN }
+                if (saved.any { api.ping(it) != null }) return@withContext null
+                lanSearchedAt = System.currentTimeMillis()
+                val told = runCatching { Api.publicInfo(api.active!!).localAddress?.let(::normalizeAddress) }.getOrNull()
+                if (told != null && addressKind(told) == AddressKind.LAN && api.ping(told) != null) return@withContext told
+                val here = saved.mapNotNull { it.toHttpUrlOrNull() }.filter { u -> ips.any { sameLan(it, u.host) } }.ifEmpty { return@withContext null }
+                discoverServers(ips, here.map { it.port }).firstOrNull { s -> s.id == id && ips.any { sameLan(it, s.address.toHttpUrlOrNull()?.host ?: "") } }?.address
+            }
+            if (url == null || prefs.serverId != id) return
+            prefs.addresses = moveLan(prefs.addresses, url)
+            api.networkChanged(true)
+            api.pickBest()
+        } finally {
+            lanSearch.unlock()
+        }
     }
 
     @Volatile private var switchedAt = 0L

@@ -1,5 +1,11 @@
 package xyz.yuuki.novafin.ui
 
+import androidx.compose.foundation.layout.ColumnScope
+import xyz.yuuki.glass.icons.GlassIcons
+import xyz.yuuki.glass.page.GlassGroup
+import xyz.yuuki.glass.page.GlassGroupRow
+import xyz.yuuki.glass.page.GlassReadableWidth
+import xyz.yuuki.novafin.ui.glass.isGlass
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,10 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import xyz.yuuki.novafin.ui.glass.CircularProgressIndicator
+import xyz.yuuki.novafin.ui.glass.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import xyz.yuuki.novafin.ui.glass.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,16 +63,15 @@ fun WatchTogetherScreen(itemId: String?) {
     }
     LaunchedEffect(error) { if (error != null) wantPlayer = false }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
-        item { PageTop("Watch together") }
-        error?.let { e -> item { Text(e, Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) } }
+    Page("Watch together") {
+        error?.let { e -> item { Text(e, Modifier.widthIn(max = 720.dp).margins().padding(vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) } }
         when (val s = state) {
             SyncState.Joining, SyncState.Leaving -> item { Busy(if (s == SyncState.Joining) "Joining…" else "Leaving…") }
             is SyncState.InGroup -> item {
-                Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+                Readable {
                     Text(s.name, style = MaterialTheme.typography.titleLarge)
                     Text(groupStateLabel(s.state), style = MaterialTheme.typography.bodyMedium, color = Glow)
-                    Text("In this group", Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet)
+                    Text("In this group", Modifier.padding(top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = if (isGlass) Sub else Violet)
                     for (p in s.participants) Text(p, Modifier.padding(vertical = 4.dp), style = MaterialTheme.typography.bodyLarge)
                     Text(
                         if (s.itemId == null) "Nothing is playing yet. Play anything from the library and it starts for everyone in the group."
@@ -81,7 +86,7 @@ fun WatchTogetherScreen(itemId: String?) {
             }
             SyncState.NotInGroup -> {
                 item {
-                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+                    Readable {
                         Text(
                             "Watch the same thing at the same time, with play, pause and seek shared by everyone. Each person needs an account on this server " +
                                 "with SyncPlay allowed, and must be able to reach the server. There are no invite links: others join from this screen, " +
@@ -89,7 +94,7 @@ fun WatchTogetherScreen(itemId: String?) {
                             style = MaterialTheme.typography.bodyMedium, color = Sub,
                         )
                         AuroraButton({ sync.create("${App.it.prefs.userName ?: "My"}'s group", itemId); wantPlayer = itemId != null }, Modifier.padding(vertical = 16.dp)) { Text("Start a group") }
-                        Text("Open groups", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet)
+                        if (!isGlass) Text("Open groups", Modifier.padding(bottom = 4.dp), style = MaterialTheme.typography.labelLarge, color = Violet)
                     }
                 }
                 groups { sync.join(it.id); wantPlayer = true }
@@ -117,11 +122,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.groups(onJoin: (Group
         }
     }
     val list = load.data
+    if (isGlass && !list.isNullOrEmpty()) return@item GlassGroup(title = "Open groups") {
+        for (g in list) GlassGroupRow(g.name, subtitle = "${g.participants.joinToString()} · ${groupStateLabel(g.state)}", icon = GlassIcons.People) {
+            FilledTonalButton({ onJoin(g) }) { Text("Join") }
+        }
+    }
     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
         when {
             load.error != null -> ErrorState(load.error, load.refresh)
             list == null -> LoadingRows()
-            list.isEmpty() -> Text("No one is watching together right now.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = Faint)
+            list.isEmpty() -> Text("No one is watching together right now.", Modifier.margins().padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = if (isGlass) Sub else Faint)
             else -> for (g in list) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(g.name, style = MaterialTheme.typography.bodyLarge)
@@ -132,3 +142,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.groups(onJoin: (Group
         }
     }
 }
+
+/** A column of text and buttons, no wider than is easy to read. */
+@Composable
+private fun Readable(content: @Composable ColumnScope.() -> Unit) =
+    if (isGlass) GlassReadableWidth { Column(Modifier.margins().fillMaxWidth(), content = content) }
+    else Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp), content = content)
