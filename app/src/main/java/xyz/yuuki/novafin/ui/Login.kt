@@ -8,7 +8,6 @@ import xyz.yuuki.glass.page.GlassPage
 import xyz.yuuki.glass.page.GlassReadableWidth
 import xyz.yuuki.glass.page.isShort
 import xyz.yuuki.novafin.ui.glass.isGlass
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -58,7 +57,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -76,7 +74,6 @@ import xyz.yuuki.novafin.Address
 import xyz.yuuki.novafin.AddressKind
 import xyz.yuuki.novafin.Api
 import xyz.yuuki.novafin.App
-import xyz.yuuki.novafin.R
 import xyz.yuuki.novafin.DiscoveredServer
 import xyz.yuuki.novafin.ServerInfo
 import xyz.yuuki.novafin.addressKind
@@ -191,7 +188,7 @@ fun LoginScreen(adding: Boolean = false) {
     val across = Modifier.fillMaxWidth().then(if (isGlass) Modifier.heightIn(min = 50.dp) else Modifier)
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Raised)
     val logo = @Composable {
-        Image(painterResource(R.mipmap.ic_launcher_foreground), null, Modifier.padding(top = 32.dp).size(112.dp).clip(RoundedCornerShape(28.dp)))
+        LauncherIcon(currentIcon().res, 112.dp, Modifier.padding(top = 32.dp))
         Text("Novafin", style = MaterialTheme.typography.displaySmall)
     }
     // The step at hand. Its parts are the caller's column's.

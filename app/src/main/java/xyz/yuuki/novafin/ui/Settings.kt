@@ -177,7 +177,7 @@ fun Group(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Note(text: String) =
+fun Note(text: String) =
     if (isGlass) GlassGroupFooter(text) else Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = Sub)
 
 /** One line of a [Group]. [opens] is for what leads to another page, [danger] for what signs out or deletes. */
@@ -258,6 +258,7 @@ private fun AppearanceSettings() {
         }
     }
     if (!glassSupported) Note("Liquid Glass needs Android 13 or later.")
+    AppIconPicker()
     if (!isGlass) return
 
     val style = GlassTheme.style

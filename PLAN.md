@@ -42,7 +42,7 @@ app/src/main/java/xyz/yuuki/novafin/
   Playback.kt         PlaybackService (ExoPlayer + CastPlayer + MediaSession), item → MediaItem,
                       progress reporter, track picking
   Downloads.kt        Download service, offline index, pending-sync queue and reconnect sync
-  MainActivity.kt     Shell: bottom bar (phone) / navigation rail (tablet), login gate
+  RootActivity.kt     Shell: bottom bar (phone) / navigation rail (tablet), login gate
   PlayerActivity.kt   Fullscreen player activity, PiP, immersive mode, orientation
   ui/Theme.kt         Colours from the icon, typography
   ui/Common.kt        Cards, posters, progress bars, rows, adaptive helpers
@@ -296,7 +296,7 @@ Requests set `MaxStreamingBitrate`, `VideoBitrate`, `MaxWidth`/`MaxHeight`, `Aud
 ### 4.13 Look and feel
 - Dark theme from the icon: deep indigo background (`#16132B`), raised surfaces (`#221D3D`), violet accent (`#8F7BFF`), warm moon highlight (`#FFE9D2`) for progress and primary buttons, dusk pink (`#D8A0AE`) for secondary accents.
 - Figtree font, posters with 8 dp corners, backdrops fading into the background, shimmer placeholders while loading.
-- Adaptive launcher icon from `assets/icon.png` (generated mipmaps in `app/src/main/res/mipmap-*`), plus a monochrome crescent for themed icons.
+- Launcher icons: Eclipse by default, four more under Settings → Appearance (`ui/AppIcon.kt`, one `activity-alias` each). They are drawn in `design/icons/`; `icon_*_bg` and `icon_*_fg` are their two layers, `icon_*_mono` the themed icon.
 
 ## 5. Implementation order
 

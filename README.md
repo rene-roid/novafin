@@ -45,6 +45,7 @@ downloads that sync back when you're online again, and audio and subtitle choice
 - ⚙️ **Settings** — grouped into categories with their current values, two panes on tablets
 - 🫧 **Liquid Glass** — every screen and the player in iOS-style glass, light or dark, with your accent and glass tint (Android 13+, the default there)
 - 🌌 **Classic Style** — the dark theme with an animated, GPU-rendered aurora sky; pick either under Settings → Appearance, live
+- 🌘 **App Icons** — five to pick from under Settings → Appearance: Eclipse, Aurora, Screen, Pearl and Orbit
 
 ## Tech Stack
 
@@ -104,7 +105,7 @@ app/src/main/java/xyz/yuuki/novafin/
 ├── Widget.kt           # Home screen widgets from a local snapshot
 ├── Downloads.kt        # Download service, offline index, reconnect sync
 ├── Prefs.kt            # Settings, saved accounts, track memory
-├── MainActivity.kt     # Shell: bottom bar / navigation rail
+├── RootActivity.kt     # Shell: bottom bar / navigation rail
 ├── PlayerActivity.kt   # Fullscreen player, PiP
 └── ui/                 # Compose screens, theme and the aurora sky
     └── glass/          # Liquid Glass: which style is on, the app frame, and Material's controls drawn in glass

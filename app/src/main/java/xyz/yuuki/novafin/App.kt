@@ -28,6 +28,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import xyz.yuuki.novafin.ui.applyIcon
 import xyz.yuuki.novafin.ui.forgetUi
 import java.util.concurrent.TimeUnit
 
@@ -91,6 +92,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 if (--started == 0) {
                     backgroundSince = System.currentTimeMillis()
                     HomeWidget.refresh(this@App)
+                    applyIcon(this@App)
                 }
             }
 

@@ -130,7 +130,7 @@ object HomeWidget {
     }
 
     private fun open(ctx: Context, action: String?, id: String?): PendingIntent {
-        val i = Intent(ctx, MainActivity::class.java).setAction(action ?: Intent.ACTION_MAIN)
+        val i = Intent(ctx, RootActivity::class.java).setAction(action ?: Intent.ACTION_MAIN)
             .setData(Uri.parse("novafin://widget/${action ?: "app"}/${id.orEmpty()}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         id?.let { i.putExtra(EXTRA_ID, it) }
         return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

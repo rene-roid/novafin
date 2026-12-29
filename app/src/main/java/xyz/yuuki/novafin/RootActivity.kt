@@ -105,7 +105,7 @@ import xyz.yuuki.novafin.ui.glass.GlassShell
 import xyz.yuuki.novafin.ui.glass.isGlass
 import xyz.yuuki.novafin.ui.isTablet
 
-class MainActivity : ComponentActivity() {
+class RootActivity : ComponentActivity() {
     /** Item a widget asked to open; Shell consumes it. */
     private var openId by mutableStateOf<String?>(null)
 
@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
             HomeWidget.ACTION_PLAY -> lifecycleScope.launch {
                 runCatching { App.it.api.item(id) }.onSuccess {
                     App.it.playback.play(it, null, null, null)
-                    startActivity(Intent(this@MainActivity, PlayerActivity::class.java))
+                    startActivity(Intent(this@RootActivity, PlayerActivity::class.java))
                 }
             }
         }
