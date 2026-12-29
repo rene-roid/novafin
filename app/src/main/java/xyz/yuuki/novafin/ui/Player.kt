@@ -271,14 +271,16 @@ private fun PlayerContent(activity: PlayerActivity, inPip: Boolean, onClose: () 
                     activity, n, group, position, duration, buffered, playing, busy, wide, seekPreview,
                     onSeek = { seekPreview = it; interacted++ },
                     onSeekDone = { seekPreview?.let(player::seekTo); seekPreview = null },
-                    onClose = onClose, onSheet = { sheet = it }, onLock = { locked = true }, onInteract = { interacted++ },
+                    onClose = onClose, onSheet = { sheet = it }, onLock = { locked = true; interacted++ }, onInteract = { interacted++ },
                     fill = activity.fill, onFill = { activity.zoomFill(!activity.fill) },
                 )
             }
-            if (locked) IconButton(
-                { locked = false; controls = true },
-                Modifier.align(Alignment.CenterStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp).floating(.6f, CircleShape),
-            ) { Icon(Icons.Rounded.Lock, "Unlock") }
+            AnimatedVisibility(controls && locked, Modifier.align(Alignment.CenterStart), enter = fadeIn(), exit = fadeOut()) {
+                IconButton(
+                    { locked = false; controls = true; interacted++ },
+                    Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp).floating(.6f, CircleShape),
+                ) { Icon(Icons.Rounded.Lock, "Unlock") }
+            }
 
             SegmentButton(n, position, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(end = 24.dp, bottom = if (controls) barHeight else 32.dp))
             UpNext(n, position, duration, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(end = 24.dp, bottom = if (controls) barHeight else 32.dp))
